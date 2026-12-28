@@ -499,6 +499,20 @@ body.tv .search-panel{grid-area:top}
 .sheet-input{width:100%;padding:11px 13px;border-radius:12px;background:var(--card);border:1px solid var(--line);color:var(--txt);font-size:14px}
 .sheet-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}
 
+/* ---------- Player: playlist index ---------- */
+.pl-tools{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px var(--pad) 0}
+.pl-grid{display:grid;gap:10px;padding:12px var(--pad) 0}
+.pl-card{display:block;padding:14px 15px;border-radius:var(--r-m);border:1px solid var(--line);background:linear-gradient(160deg,var(--card-2),var(--card));transition:border-color .2s var(--ease),transform .2s var(--ease)}
+.pl-card:hover{border-color:var(--line-2);transform:translateY(-1px)}
+.pl-card-name{font-size:calc(15px * var(--scale));font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pl-card-meta{font-size:calc(11.5px * var(--scale));color:var(--mut);margin-top:3px}
+.pl-card-bar{height:3px;border-radius:2px;background:rgba(255,255,255,.07);margin-top:10px;overflow:hidden}
+.pl-card-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--amber),var(--amber-2))}
+.pl-back{width:34px;height:34px;border-radius:10px;border:1px solid var(--line);display:grid;place-items:center;font-size:20px;line-height:1;color:var(--mut);flex:0 0 auto}
+.pl-headmain{flex:1;min-width:0}
+.pl-radio-stage{display:flex;align-items:center;gap:12px;padding:18px;background:linear-gradient(160deg,#161D2B,#0C1017)}
+.pl-radio-stage strong{font-size:15px;font-weight:600}
+
 </style>
 </head>
 <body>
@@ -701,326 +715,364 @@ window.BORJ_DATA = {
 </script>
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
 <script>
-/* BORJ — Player: a channel manager for the user's own M3U playlists. */
+/* BORJ — Player: named playlists, each with its own page. */
 window.BORJ_PLAYER = (function () {
   'use strict';
-  var KEY = 'borj.pl.v1';
-  var DB = { sources: [], state: {}, lists: [] };
-  var UI = null;      // helpers injected by app.js
-  var view = { sourceId: null, q: '', sort: 'group', favOnly: false, hidden: false, group: null, listId: null };
-  var current = null; // {sourceId, channels}
+  var KEY = 'borj.pl.v2';
+  var DB = { playlists: [], state: {} };
+  var UI = null;
+  var view = { id: null, q: '', sort: 'group', tab: 'all', favOnly: false, showHidden: false, group: null };
+  var qTimer = null;
 
   function load() {
     try { var raw = localStorage.getItem(KEY); if (raw) DB = JSON.parse(raw); } catch (e) {}
-    if (!DB.sources) DB.sources = [];
+    if (!DB.playlists) DB.playlists = [];
     if (!DB.state) DB.state = {};
-    if (!DB.lists) DB.lists = [];
+    // migrate the v1 shape (sources) once
+    if (!DB.playlists.length) {
+      try {
+        var old = JSON.parse(localStorage.getItem('borj.pl.v1') || 'null');
+        if (old && old.sources) {
+          DB.playlists = old.sources.map(function (s) {
+            return { id: s.id, name: s.name, kind: s.kind === 'file' ? 'file' : 'source', url: s.url, addedAt: s.addedAt || Date.now(), channels: s.channels || [] };
+          });
+          DB.state = old.state || {};
+        }
+      } catch (e) {}
+    }
   }
-  function save() {
-    try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch (e) { UI.toast(UI.t('storageFull')); }
-  }
-  function hash(s) { var h = 5381, i = s.length; while (i) { h = (h * 33) ^ s.charCodeAt(--i); } return (h >>> 0).toString(36); }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch (e) { UI.toast(UI.t('storageFull')); } }
+  function hash(s) { var h = 5381, i = (s || '').length; while (i) { h = (h * 33) ^ s.charCodeAt(--i); } return (h >>> 0).toString(36); }
+  function pl(id) { return DB.playlists.filter(function (p) { return p.id === id; })[0] || null; }
+  function st(id) { if (!DB.state[id]) DB.state[id] = { edits: {}, removed: {} }; if (!DB.state[id].edits) DB.state[id].edits = {}; if (!DB.state[id].removed) DB.state[id].removed = {}; return DB.state[id]; }
 
   /* ---------- parsing ---------- */
+  function kindOf(url, group) {
+    var u = (url || '').toLowerCase(), g = (group || '').toLowerCase();
+    if (/\.(mp3|aac|ogg|opus)(\?|$)/.test(u) || /(^|[^a-z])(radio|راديو|إذاع)/.test(g)) return 'radio';
+    if (/\.(mp4|mkv|avi|mov|webm|ts)(\?|$)/.test(u) || /(vod|movie|film|series|أفلام|مسلسل|سينما)/.test(g)) return 'vod';
+    return 'tv';
+  }
   function parse(text) {
     var out = [], seen = {}, cur = null, lines = text.split(/\r?\n/), i, s;
     for (i = 0; i < lines.length; i++) {
       s = lines[i].trim();
-      if (!s || s.charAt(0) === '#') {
+      if (!s) continue;
+      if (s.charAt(0) === '#') {
         if (s.indexOf('#EXTINF') === 0) {
           var attrs = {}, re = /([A-Za-z0-9_-]+)="([^"]*)"/g, m;
           while ((m = re.exec(s))) attrs[m[1].toLowerCase()] = m[2];
-          var name = s.slice(s.lastIndexOf(',') + 1).trim();
           cur = {
-            name: name || attrs['tvg-name'] || 'Channel',
-            logo: attrs['tvg-logo'] || '',
-            id: attrs['tvg-id'] || '',
-            group: attrs['group-title'] || '',
-            lang: attrs['tvg-language'] || attrs['language'] || ''
+            name: (s.slice(s.lastIndexOf(',') + 1).trim()) || attrs['tvg-name'] || 'Channel',
+            logo: attrs['tvg-logo'] || '', id: attrs['tvg-id'] || '',
+            group: attrs['group-title'] || '', lang: attrs['tvg-language'] || attrs['language'] || ''
           };
         }
         continue;
       }
       if (cur) {
-        var key = s;
-        if (!seen[key]) { seen[key] = 1; cur.url = s; out.push(cur); }
+        if (!seen[s]) { seen[s] = 1; cur.url = s; cur.kind = kindOf(s, cur.group); out.push(cur); }
         cur = null;
       } else {
-        out.push({ name: 'Channel ' + (out.length + 1), logo: '', id: '', group: '', lang: '', url: s });
+        out.push({ name: 'Channel ' + (out.length + 1), logo: '', id: '', group: '', lang: '', url: s, kind: kindOf(s, '') });
       }
     }
     return out;
   }
 
-  /* ---------- channel view model ---------- */
-  function stateOf(sourceId) {
-    if (!DB.state[sourceId]) DB.state[sourceId] = { edits: {}, order: {} };
-    var st = DB.state[sourceId];
-    if (!st.edits) st.edits = {};
-    if (!st.order) st.order = {};
-    return st;
-  }
-  function channelsOf(sourceId) {
-    var src = DB.sources.filter(function (s) { return s.id === sourceId; })[0];
-    if (!src) return [];
-    if (src.raw) { if (!src._parsed) src._parsed = parse(src.raw); return src._parsed; }
-    if (src.channels && src.channels.length && Array.isArray(src.channels[0])) {
-      src.channels = src.channels.map(function (a) { return { name: a[0], logo: a[1], group: a[2], lang: a[3], url: a[4] }; });
-    }
-    return src.channels || [];
-  }
-  function decorate(list, sourceId) {
-    var st = stateOf(sourceId);
-    return list.map(function (c, i) {
-      var k = hash(c.url), e = st.edits[k] || {};
-      return {
-        k: k, i: i, name: e.name || c.name, logo: c.logo, group: e.group || c.group || '',
-        lang: c.lang, url: c.url, hidden: !!e.hidden, fav: !!e.fav, order: st.order[k]
-      };
+  /* ---------- view model ---------- */
+  function rowsOf(id) {
+    var p = pl(id); if (!p) return [];
+    var s = st(id), out = [];
+    (p.channels || []).forEach(function (c) {
+      var k = hash(c.url);
+      if (s.removed[k]) return;
+      var e = s.edits[k] || {};
+      out.push({ k: k, name: e.name || c.name, logo: c.logo, group: e.group || c.group || '', lang: c.lang,
+                 url: c.url, kind: c.kind || kindOf(c.url, c.group), hidden: !!e.hidden, fav: !!e.fav, order: e.order });
     });
+    return out;
+  }
+  function counts(id) {
+    var r = rowsOf(id), c = { tv: 0, radio: 0, vod: 0, fav: 0, hidden: 0 };
+    r.forEach(function (x) { c[x.kind] = (c[x.kind] || 0) + 1; if (x.fav) c.fav++; if (x.hidden) c.hidden++; });
+    return c;
   }
 
-  /* ---------- rendering ---------- */
-  function logoOrMono(c, cls) {
+  /* ---------- render ---------- */
+  function logoBox(c) {
     var mono = (c.name || '?').replace(/[^\p{L}\p{N}]/gu, '').slice(0, 3).toUpperCase() || '?';
     var img = c.logo ? '<img src="' + UI.esc(c.logo) + '" alt="" loading="lazy" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'grid\'">' : '';
-    return '<span class="' + (cls || 'pl-logo') + '">' + img + '<i style="display:' + (c.logo ? 'none' : 'grid') + '">' + UI.esc(mono) + '</i></span>';
+    return '<span class="pl-logo">' + img + '<i style="display:' + (c.logo ? 'none' : 'grid') + '">' + UI.esc(mono) + '</i></span>';
   }
 
   function render(v, route, helpers) {
-    UI = helpers;
-    load();
-    view.sourceId = route.sub || null;
-    if (view.sourceId && !DB.sources.filter(function (s) { return s.id === view.sourceId; })[0]) view.sourceId = null;
-    if (view.sourceId) renderSource(v); else renderHome(v);
+    UI = helpers; load();
+    view.id = route.sub || null;
+    if (view.id && !pl(view.id)) view.id = null;
+    if (view.id) renderPlaylist(v); else renderIndex(v);
   }
 
-  function renderHome(v) {
+  function renderIndex(v) {
     var t = UI.t;
     v.innerHTML =
-      '<section class="section" style="margin-top:14px"><h2 style="margin:0 0 6px;font-size:calc(21px * var(--scale))">' + UI.esc(t('playerTitle')) + '</h2>' +
+      '<section class="section" style="margin-top:14px"><h2 style="margin:0 0 6px;font-size:calc(21px * var(--scale))">' + UI.esc(t('playlists')) + '</h2>' +
       '<p class="lede">' + UI.esc(t('playerSub')) + '</p></section>' +
       '<div class="field"><input type="text" id="src-url" placeholder="' + UI.esc(t('m3uPh')) + '" inputmode="url" autocapitalize="off" autocorrect="off">' +
         '<button class="btn btn-primary" id="src-add">' + UI.esc(t('addSource')) + '</button></div>' +
       '<div class="file-drop"><span>' + UI.esc(t('orFile')) + '</span>' +
         '<label class="btn" style="padding:8px 14px">' + UI.ICON.plus + '<input type="file" id="src-file" accept=".m3u,.m3u8,audio/x-mpegurl,text/plain" class="sr-only"></label></div>' +
-      '<p class="lede" style="padding:0 var(--pad);margin-top:10px">' + UI.esc(t('sourceNote')) + '</p>' +
-      '<section class="section"><div class="section-head"><h2>' + UI.esc(t('sources')) +
-        '<span class="count">' + DB.sources.length + '</span></h2></div>' +
-        (DB.sources.length ? '<div class="list-card" style="margin:0">' + DB.sources.map(function (s) {
-          return '<div class="list-row"><div class="grow"><div class="name">' + UI.esc(s.name) + '</div>' +
-            '<div class="sub">' + (s.count || 0) + ' ' + UI.esc(t('channelsFound')) + (s.kind === 'file' ? ' · ' + UI.esc(t('fileNote')) : '') + '</div></div>' +
-            '<a class="btn" href="#/player/' + s.id + '" style="padding:7px 13px">' + UI.esc(t('openSource')) + '</a>' +
-            '<button class="del" data-pl-del="' + s.id + '" aria-label="' + UI.esc(t('remove')) + '">' + UI.ICON.trash + '</button></div>';
-        }).join('') + '</div>' : '<p class="lede">' + UI.esc(t('noSources')) + '</p>') + '</section>' +
-      '<section class="section"><div class="section-head"><h2>' + UI.esc(t('myLists')) +
-        '<span class="count">' + DB.lists.length + '</span></h2>' +
-        '<button class="more" data-pl-newlist="1">' + UI.esc(t('newList')) + '</button></div>' +
-        (DB.lists.length ? '<div class="list-card" style="margin:0">' + DB.lists.map(function (l) {
-          return '<div class="list-row"><div class="grow"><div class="name">' + UI.esc(l.name) + '</div>' +
-            '<div class="sub">' + l.keys.length + ' ' + UI.esc(t('channelsFound')) + '</div></div>' +
-            '<button class="del" data-pl-listdel="' + l.id + '">' + UI.ICON.trash + '</button></div>';
-        }).join('') + '</div>' : '<p class="lede">' + UI.esc(t('noLists')) + '</p>') + '</section>';
+      '<div class="pl-tools"><button class="btn" data-pl-newpl="1" style="padding:8px 14px">' + UI.esc(t('newPlaylist')) + '</button>' +
+        '<span class="pl-sub">' + DB.playlists.length + ' ' + UI.esc(t('playlistsCount')) + '</span></div>' +
+      (DB.playlists.length ? '<div class="pl-grid">' + DB.playlists.map(function (p) {
+        var c = counts(p.id);
+        return '<a class="pl-card" href="#/player/' + p.id + '">' +
+          '<div class="pl-card-name">' + UI.esc(p.name) + '</div>' +
+          '<div class="pl-card-meta">' + (c.tv || 0) + ' ' + UI.esc(t('tvShort')) + ' · ' + (c.radio || 0) + ' ' + UI.esc(t('radioShort')) + ' · ' + (c.vod || 0) + ' ' + UI.esc(t('vodShort')) + '</div>' +
+          '<div class="pl-card-bar"><i style="width:' + Math.min(100, Math.round(((c.fav || 0) / Math.max(1, c.tv + c.radio + c.vod)) * 100)) + '%"></i></div>' +
+          '</a>';
+      }).join('') + '</div>' : '<p class="lede" style="padding:18px var(--pad)">' + UI.esc(t('noSources')) + '</p>');
   }
 
-  function renderSource(v) {
-    var t = UI.t, src = DB.sources.filter(function (s) { return s.id === view.sourceId; })[0];
-    var list = decorate(channelsOf(view.sourceId), view.sourceId);
+  function renderPlaylist(v) {
+    var t = UI.t, p = pl(view.id), all = rowsOf(view.id), c = counts(view.id);
     var q = view.q.toLowerCase();
-    var rows = list.filter(function (c) {
-      if (!view.hidden && c.hidden) return false;
-      if (view.favOnly && !c.fav) return false;
-      if (view.group && c.group !== view.group) return false;
-      if (view.listId) { var L = DB.lists.filter(function (x) { return x.id === view.listId; })[0]; if (!L || L.keys.indexOf(c.k) < 0) return false; }
-      if (q && c.name.toLowerCase().indexOf(q) < 0 && c.group.toLowerCase().indexOf(q) < 0) return false;
+    var rows = all.filter(function (x) {
+      if (!view.showHidden && x.hidden) return false;
+      if (view.favOnly && !x.fav) return false;
+      if (view.tab !== 'all' && x.kind !== view.tab) return false;
+      if (view.group && x.group !== view.group) return false;
+      if (q && x.name.toLowerCase().indexOf(q) < 0 && x.group.toLowerCase().indexOf(q) < 0) return false;
       return true;
     });
-    var groups = {};
-    rows.forEach(function (c) { (groups[c.group || t('ungrouped')] = groups[c.group || t('ungrouped')] || []).push(c); });
-    var gnames = Object.keys(groups);
-    if (view.sort === 'name') rows.sort(function (a, b) { return a.name.localeCompare(b.name, 'ar'); });
-    else rows.sort(function (a, b) {
-      var ga = a.group || '', gb = b.group || '';
-      if (ga !== gb) return ga.localeCompare(gb, 'ar');
-      var oa = a.order == null ? 1e9 : a.order, ob = b.order == null ? 1e9 : b.order;
-      if (oa !== ob) return oa - ob;
-      return a.name.localeCompare(b.name, 'ar');
-    });
-    var body;
-    if (view.sort === 'name') {
-      body = '<div class="list-card" style="margin:12px 0 0">' + rows.slice(0, 400).map(rowHtml).join('') + '</div>';
-    } else {
-      body = gnames.map(function (g) {
-        var items = groups[g].slice().sort(function (a, b) { return a.name.localeCompare(b.name, 'ar'); });
-        return '<p class="eyebrow" style="margin-top:16px;display:flex;justify-content:space-between">' +
-          '<span>' + UI.esc(g) + '</span><span class="count">' + items.length + '</span></p>' +
-          '<div class="list-card" style="margin:0">' + items.slice(0, 300).map(rowHtml).join('') + '</div>';
-      }).join('');
-    }
+    rows.sort(view.sort === 'name'
+      ? function (a, b) { return a.name.localeCompare(b.name, 'ar'); }
+      : function (a, b) {
+          var ga = a.group || '', gb = b.group || '';
+          if (ga !== gb) return ga.localeCompare(gb, 'ar');
+          var oa = a.order == null ? 1e9 : a.order, ob = b.order == null ? 1e9 : b.order;
+          if (oa !== ob) return oa - ob;
+          return a.name.localeCompare(b.name, 'ar');
+        });
+    var groups = {}; rows.forEach(function (x) { (groups[x.group || t('ungrouped')] = groups[x.group || t('ungrouped')] || []).push(x); });
+
+    var body = view.sort === 'name'
+      ? '<div class="list-card" style="margin:12px 0 0">' + rows.slice(0, 500).map(rowHtml).join('') + '</div>'
+      : Object.keys(groups).map(function (g) {
+          var items = groups[g];
+          return '<p class="eyebrow" style="margin-top:16px;display:flex;justify-content:space-between"><span>' + UI.esc(g) + '</span><span class="count">' + items.length + '</span></p>' +
+            '<div class="list-card" style="margin:0">' + items.slice(0, 300).map(rowHtml).join('') + '</div>';
+        }).join('');
+
     v.innerHTML =
-      '<div class="pl-head"><div><div class="pl-title">' + UI.esc(src.name) + '</div>' +
-        '<div class="pl-sub">' + list.length + ' ' + UI.esc(t('channelsFound')) + ' · ' + list.filter(function (c) { return c.hidden; }).length + ' ' + UI.esc(t('hiddenCount')) + '</div></div>' +
-        '<div class="pl-head-actions"><button class="btn" data-pl-refresh="' + src.id + '" style="padding:7px 12px">' + UI.esc(t('refresh')) + '</button>' +
-        '<a class="btn" href="#/player" style="padding:7px 12px">' + UI.esc(t('sources')) + '</a></div></div>' +
-      '<div class="field" style="margin-top:10px"><input type="text" id="pl-q" placeholder="' + UI.esc(t('searchPh')) + '" value="' + UI.esc(view.q) + '"></div>' +
-      '<div class="chips" style="margin-top:10px">' +
-        chip(t('all'), !view.group && !view.favOnly && !view.hidden, 'data-pl-reset="1"') +
+      '<div class="pl-head"><a class="pl-back" href="#/player" aria-label="' + UI.esc(t('playlists')) + '">‹</a>' +
+        '<div class="pl-headmain"><div class="pl-title" data-pl-rename="' + p.id + '">' + UI.esc(p.name) + '</div>' +
+        '<div class="pl-sub">' + all.length + ' ' + UI.esc(t('items')) + ' · ' + c.fav + ' ' + UI.esc(t('favourites')) + (c.hidden ? ' · ' + c.hidden + ' ' + UI.esc(t('hiddenCount')) : '') + '</div></div>' +
+        '<div class="pl-head-actions">' + (p.url ? '<button class="btn" data-pl-refresh="' + p.id + '" style="padding:7px 12px">' + UI.esc(t('refresh')) + '</button>' : '') +
+        '<button class="del" data-pl-del="' + p.id + '">' + UI.ICON.trash + '</button></div></div>' +
+      '<div class="chips" style="margin-top:12px">' +
+        chip(t('all'), view.tab === 'all', 'data-pl-tab="all"') +
+        chip(t('tvShort') + ' ' + c.tv, view.tab === 'tv', 'data-pl-tab="tv"') +
+        chip(t('radioShort') + ' ' + c.radio, view.tab === 'radio', 'data-pl-tab="radio"') +
+        chip(t('vodShort') + ' ' + c.vod, view.tab === 'vod', 'data-pl-tab="vod"') +
         chip(t('favourites'), view.favOnly, 'data-pl-fav="1"') +
         chip(t('sortName'), view.sort === 'name', 'data-pl-sort="name"') +
         chip(t('sortGroup'), view.sort === 'group', 'data-pl-sort="group"') +
-        chip(t('hiddenCount'), view.hidden, 'data-pl-hidden="1"') +
-        (view.group ? chip(view.group, true, 'data-pl-reset="1"') : '') +
-        DB.lists.map(function (l) { return chip(l.name, view.listId === l.id, 'data-pl-list="' + l.id + '"'); }).join('') +
+        chip(t('hiddenCount'), view.showHidden, 'data-pl-hidden="1"') +
       '</div>' +
-      '<div class="section" style="padding:0 var(--pad)">' + body + '</div>' +
+      '<div class="field" style="margin-top:10px"><input type="text" id="pl-q" placeholder="' + UI.esc(t('searchPh')) + '" value="' + UI.esc(view.q) + '"></div>' +
+      '<div class="section" style="padding:0 var(--pad)">' + (rows.length ? body : '<p class="lede" style="margin-top:18px">' + UI.esc(t('noChannels')) + '</p>') + '</div>' +
       '<div id="pl-player"></div>' +
-      (rows.length > 400 ? '<p class="footnote">' + UI.esc(t('showingFirst')) + '</p>' : '');
+      (rows.length > 500 ? '<p class="footnote">' + UI.esc(t('showingFirst')) + '</p>' : '');
   }
 
-  function chip(label, on, attr) {
-    return '<button class="chip" ' + attr + ' aria-selected="' + (on ? 'true' : 'false') + '">' + UI.esc(label) + '</button>';
-  }
+  function chip(label, on, attr) { return '<button class="chip" ' + attr + ' aria-selected="' + (on ? 'true' : 'false') + '">' + UI.esc(label) + '</button>'; }
   function rowHtml(c) {
     return '<div class="pl-row' + (c.hidden ? ' is-hidden' : '') + '">' +
-      '<button class="pl-play" data-pl-play="' + c.i + '">' + logoOrMono(c) + '</button>' +
-      '<button class="pl-meta" data-pl-play="' + c.i + '"><span class="pl-name">' + UI.esc(c.name) + '</span>' +
-        '<span class="pl-group">' + UI.esc(c.group || '') + (c.lang ? ' · ' + UI.esc(c.lang) : '') + '</span></button>' +
-      '<button class="pl-act' + (c.fav ? ' on' : '') + '" data-pl-star="' + c.i + '" aria-label="' + UI.esc(UI.t('favourite')) + '">★</button>' +
-      '<button class="pl-act" data-pl-edit="' + c.i + '" aria-label="' + UI.esc(UI.t('edit')) + '">✎</button>' +
-      '<button class="pl-act" data-pl-hide="' + c.i + '">' + (c.hidden ? '↺' : '⊘') + '</button></div>';
+      '<button class="pl-play" data-pl-play="' + c.k + '">' + logoBox(c) + '</button>' +
+      '<button class="pl-meta" data-pl-play="' + c.k + '"><span class="pl-name">' + UI.esc(c.name) + '</span>' +
+        '<span class="pl-group">' + UI.esc(c.group || '') + (c.lang ? ' · ' + UI.esc(c.lang) : '') + (c.kind === 'radio' ? ' · ' + UI.esc(UI.t('radioShort')) : c.kind === 'vod' ? ' · ' + UI.esc(UI.t('vodShort')) : '') + '</span></button>' +
+      '<button class="pl-act' + (c.fav ? ' on' : '') + '" data-pl-star="' + c.k + '" aria-label="' + UI.esc(UI.t('favourite')) + '">★</button>' +
+      '<button class="pl-act" data-pl-up="' + c.k + '">↑</button>' +
+      '<button class="pl-act" data-pl-down="' + c.k + '">↓</button>' +
+      '<button class="pl-act" data-pl-edit="' + c.k + '">✎</button>' +
+      '<button class="pl-act" data-pl-remove="' + c.k + '">' + UI.ICON.trash + '</button></div>';
   }
 
-  /* ---------- actions ---------- */
-  function play(c) {
-    var host = document.getElementById('pl-player');
-    if (!host) return;
+  /* ---------- playback ---------- */
+  function play(key) {
+    var c = rowsOf(view.id).filter(function (x) { return x.k === key; })[0];
+    var host = document.getElementById('pl-player'); if (!c || !host) return;
     host.innerHTML = '<div class="player-frame" style="border-radius:14px;overflow:hidden;margin:14px var(--pad) 0">' +
-      '<video id="pl-vid" playsinline controls autoplay preload="metadata"></video></div>' +
+      (c.kind === 'radio' ? '<div class="pl-radio-stage">' + logoBox(c) + '<strong>' + UI.esc(c.name) + '</strong></div><audio id="pl-aud" controls autoplay></audio>'
+                          : '<video id="pl-vid" playsinline controls autoplay preload="metadata"></video>') + '</div>' +
       '<div class="pl-status" id="pl-status">' + UI.esc(UI.t('loading')) + '</div>';
-    var vid = document.getElementById('pl-vid');
     var status = document.getElementById('pl-status');
-    vid.addEventListener('playing', function () { status.textContent = c.name; status.className = 'pl-status ok'; });
-    UI.mountStream(vid, c.url, host, function (reason) {
-      status.className = 'pl-status bad';
-      status.innerHTML = UI.esc(UI.t('playFail')) + ' · ' + UI.esc(reason || '') +
-        ' <button class="btn" data-pl-retry="' + c.i + '" style="padding:4px 10px;margin-inline-start:8px">' + UI.esc(UI.t('retry')) + '</button>';
-    });
+    if (c.kind === 'radio') {
+      var a = document.getElementById('pl-aud');
+      a.src = c.url;
+      a.addEventListener('playing', function () { status.textContent = c.name; status.className = 'pl-status ok'; });
+      a.addEventListener('error', function () {
+        status.className = 'pl-status bad';
+        status.innerHTML = UI.esc(UI.t('playFail')) + ' <button class="btn" data-pl-retry="' + c.k + '" style="padding:4px 10px">' + UI.esc(UI.t('retry')) + '</button>';
+      });
+    } else {
+      var vid = document.getElementById('pl-vid');
+      vid.addEventListener('playing', function () { status.textContent = c.name; status.className = 'pl-status ok'; });
+      UI.mountStream(vid, c.url, host, function (reason) {
+        status.className = 'pl-status bad';
+        status.innerHTML = UI.esc(UI.t('playFail')) + ' · ' + UI.esc(reason || '') +
+          ' <button class="btn" data-pl-retry="' + c.k + '" style="padding:4px 10px">' + UI.esc(UI.t('retry')) + '</button>';
+      });
+    }
     host.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
-  function editSheet(c) {
-    var groups = Array.from(new Set(decorate(channelsOf(view.sourceId), view.sourceId).map(function (x) { return x.group; }).filter(Boolean)));
-    var body = '<div class="sheet-back" data-pl-close="1"></div><div class="sheet">' +
+  /* ---------- sheets ---------- */
+  function sheet(html) {
+    var el = document.createElement('div'); el.className = 'sheet-wrap'; el.innerHTML = html;
+    document.body.appendChild(el); return el;
+  }
+  function closeSheet() { var w = document.querySelector('.sheet-wrap'); if (w) w.remove(); }
+
+  function editSheet(key) {
+    var c = rowsOf(view.id).filter(function (x) { return x.k === key; })[0]; if (!c) return;
+    var groups = Array.from(new Set(rowsOf(view.id).map(function (x) { return x.group; }).filter(Boolean)));
+    var targets = DB.playlists.filter(function (p) { return p.id !== view.id; });
+    sheet('<div class="sheet-back" data-pl-close="1"></div><div class="sheet">' +
       '<h3>' + UI.esc(UI.t('editChannel')) + '</h3>' +
       '<label class="sheet-label">' + UI.esc(UI.t('nameLabel')) + '</label>' +
       '<input id="ed-name" class="sheet-input" value="' + UI.esc(c.name) + '">' +
       '<label class="sheet-label">' + UI.esc(UI.t('groupLabel')) + '</label>' +
       '<input id="ed-group" class="sheet-input" list="ed-groups" value="' + UI.esc(c.group) + '">' +
       '<datalist id="ed-groups">' + groups.map(function (g) { return '<option value="' + UI.esc(g) + '">'; }).join('') + '</datalist>' +
-      '<label class="sheet-label">' + UI.esc(UI.t('addToList')) + '</label>' +
-      '<select id="ed-list" class="sheet-input"><option value="">—</option>' +
-        DB.lists.map(function (l) { return '<option value="' + l.id + '">' + UI.esc(l.name) + '</option>'; }).join('') + '</select>' +
+      (targets.length ? '<label class="sheet-label">' + UI.esc(UI.t('addToList')) + '</label>' +
+        '<select id="ed-target" class="sheet-input"><option value="">—</option>' +
+        targets.map(function (p) { return '<option value="' + p.id + '">' + UI.esc(p.name) + '</option>'; }).join('') + '</select>' : '') +
       '<div class="sheet-actions"><button class="btn" data-pl-close="1">' + UI.esc(UI.t('cancel')) + '</button>' +
-        '<button class="btn btn-primary" data-pl-save="' + c.i + '">' + UI.esc(UI.t('save')) + '</button></div></div>';
-    var el = document.createElement('div'); el.className = 'sheet-wrap'; el.innerHTML = body;
-    document.body.appendChild(el);
+      '<button class="btn btn-primary" data-pl-save="' + key + '">' + UI.esc(UI.t('save')) + '</button></div></div>');
   }
 
+  function renameSheet(id) {
+    var p = pl(id);
+    sheet('<div class="sheet-back" data-pl-close="1"></div><div class="sheet">' +
+      '<h3>' + UI.esc(UI.t('renamePlaylist')) + '</h3>' +
+      '<input id="pl-name" class="sheet-input" value="' + UI.esc(p.name) + '">' +
+      '<div class="sheet-actions"><button class="btn" data-pl-close="1">' + UI.esc(UI.t('cancel')) + '</button>' +
+      '<button class="btn btn-primary" data-pl-namesave="' + id + '">' + UI.esc(UI.t('save')) + '</button></div></div>');
+  }
+
+  function newPlaylistSheet() {
+    sheet('<div class="sheet-back" data-pl-close="1"></div><div class="sheet">' +
+      '<h3>' + UI.esc(UI.t('newPlaylist')) + '</h3>' +
+      '<input id="pl-name" class="sheet-input" placeholder="' + UI.esc(UI.t('playlistName')) + '">' +
+      '<div class="sheet-actions"><button class="btn" data-pl-close="1">' + UI.esc(UI.t('cancel')) + '</button>' +
+      '<button class="btn btn-primary" data-pl-namecreate="1">' + UI.esc(UI.t('create')) + '</button></div></div>');
+  }
+
+  /* ---------- actions ---------- */
   function act(e) {
-    var el;
-    if ((el = e.target.closest('[data-pl-play]'))) { var c = decorate(channelsOf(view.sourceId), view.sourceId)[+el.getAttribute('data-pl-play')]; if (c) play(c); return true; }
-    if ((el = e.target.closest('[data-pl-star]'))) { toggle('fav', +el.getAttribute('data-pl-star')); return true; }
-    if ((el = e.target.closest('[data-pl-hide]'))) { toggle('hidden', +el.getAttribute('data-pl-hide')); return true; }
-    if ((el = e.target.closest('[data-pl-edit]'))) { var ch = decorate(channelsOf(view.sourceId), view.sourceId)[+el.getAttribute('data-pl-edit')]; if (ch) editSheet(ch); return true; }
-    if ((el = e.target.closest('[data-pl-save]'))) {
-      var idx = +el.getAttribute('data-pl-save');
-      var list = decorate(channelsOf(view.sourceId), view.sourceId);
-      var c2 = list[idx]; if (!c2) return true;
-      var st = stateOf(view.sourceId);
-      var e2 = st.edits[c2.k] || (st.edits[c2.k] = {});
-      var nm = document.getElementById('ed-name').value.trim(); var gr = document.getElementById('ed-group').value.trim();
-      var lid = document.getElementById('ed-list').value;
-      if (nm) e2.name = nm; if (gr !== undefined) e2.group = gr;
-      if (lid) { var l = DB.lists.filter(function (x) { return x.id === lid; })[0]; if (l && l.keys.indexOf(c2.k) < 0) l.keys.push(c2.k); }
-      save(); document.querySelector('.sheet-wrap').remove(); UI.route(); return true;
+    var el, key;
+    if ((el = e.target.closest('[data-pl-play]'))) { play(el.getAttribute('data-pl-play')); return true; }
+    if ((el = e.target.closest('[data-pl-retry]'))) { play(el.getAttribute('data-pl-retry')); return true; }
+    if ((el = e.target.closest('[data-pl-star]'))) { toggle('fav', el.getAttribute('data-pl-star')); return true; }
+    if ((el = e.target.closest('[data-pl-remove]'))) {
+      key = el.getAttribute('data-pl-remove'); st(view.id).removed[key] = 1; save(); UI.route(); return true;
     }
-    if ((el = e.target.closest('[data-pl-close]'))) { var w = document.querySelector('.sheet-wrap'); if (w) w.remove(); return true; }
+    if ((el = e.target.closest('[data-pl-up]'))) { move(el.getAttribute('data-pl-up'), -1); return true; }
+    if ((el = e.target.closest('[data-pl-down]'))) { move(el.getAttribute('data-pl-down'), 1); return true; }
+    if ((el = e.target.closest('[data-pl-edit]'))) { editSheet(el.getAttribute('data-pl-edit')); return true; }
+    if ((el = e.target.closest('[data-pl-save]'))) {
+      key = el.getAttribute('data-pl-save');
+      var s = st(view.id), ed = s.edits[key] || (s.edits[key] = {});
+      var nm = document.getElementById('ed-name').value.trim(), gr = document.getElementById('ed-group').value.trim();
+      var tgt = document.getElementById('ed-target');
+      if (nm) ed.name = nm; ed.group = gr;
+      if (tgt && tgt.value) addToPlaylist(tgt.value, key);
+      save(); closeSheet(); UI.route(); return true;
+    }
+    if ((el = e.target.closest('[data-pl-close]'))) { closeSheet(); return true; }
+    if ((el = e.target.closest('[data-pl-rename]'))) { renameSheet(el.getAttribute('data-pl-rename')); return true; }
+    if ((el = e.target.closest('[data-pl-namesave]'))) {
+      var p = pl(el.getAttribute('data-pl-namesave')); var v2 = document.getElementById('pl-name').value.trim();
+      if (p && v2) { p.name = v2; save(); } closeSheet(); UI.route(); return true;
+    }
+    if ((el = e.target.closest('[data-pl-newpl]'))) { newPlaylistSheet(); return true; }
+    if ((el = e.target.closest('[data-pl-namecreate]'))) {
+      var name = document.getElementById('pl-name').value.trim();
+      if (name) { var id = 'p' + Date.now(); DB.playlists.unshift({ id: id, name: name, kind: 'custom', channels: [], addedAt: Date.now() }); save(); }
+      closeSheet(); UI.route(); return true;
+    }
+    if ((el = e.target.closest('[data-pl-tab]'))) { view.tab = el.getAttribute('data-pl-tab'); UI.route(); return true; }
     if ((el = e.target.closest('[data-pl-sort]'))) { view.sort = el.getAttribute('data-pl-sort'); UI.route(); return true; }
     if ((el = e.target.closest('[data-pl-fav]'))) { view.favOnly = !view.favOnly; UI.route(); return true; }
-    if ((el = e.target.closest('[data-pl-hidden]'))) { view.hidden = !view.hidden; UI.route(); return true; }
-    if ((el = e.target.closest('[data-pl-reset]'))) { view.group = null; view.favOnly = false; view.hidden = false; UI.route(); return true; }
-    if ((el = e.target.closest('[data-pl-retry]'))) { var cr = decorate(channelsOf(view.sourceId), view.sourceId)[+el.getAttribute('data-pl-retry')]; if (cr) play(cr); return true; }
+    if ((el = e.target.closest('[data-pl-hidden]'))) { view.showHidden = !view.showHidden; UI.route(); return true; }
     if ((el = e.target.closest('[data-pl-del]'))) {
-      var id = el.getAttribute('data-pl-del');
-      DB.sources = DB.sources.filter(function (s) { return s.id !== id; }); delete DB.state[id]; save(); UI.route(); return true;
+      var did = el.getAttribute('data-pl-del');
+      DB.playlists = DB.playlists.filter(function (p3) { return p3.id !== did; }); delete DB.state[did]; save();
+      location.hash = '#/player'; UI.route(); return true;
     }
     if ((el = e.target.closest('[data-pl-refresh]'))) { refresh(el.getAttribute('data-pl-refresh')); return true; }
-    if ((el = e.target.closest('[data-pl-list]'))) { var lid2 = el.getAttribute('data-pl-list'); view.listId = view.listId === lid2 ? null : lid2; UI.route(); return true; }
-    if ((el = e.target.closest('[data-pl-newlist]'))) { newList(); return true; }
-    if ((el = e.target.closest('[data-pl-listdel]'))) { var dl = el.getAttribute('data-pl-listdel'); DB.lists = DB.lists.filter(function (l) { return l.id !== dl; }); save(); UI.route(); return true; }
     return false;
   }
 
-  function toggle(field, idx) {
-    var c = decorate(channelsOf(view.sourceId), view.sourceId)[idx]; if (!c) return;
-    var st = stateOf(view.sourceId); var e = st.edits[c.k] || (st.edits[c.k] = {});
-    e[field] = !e[field]; save(); UI.route();
+  function toggle(field, key) {
+    var s = st(view.id), ed = s.edits[key] || (s.edits[key] = {});
+    ed[field] = !ed[field]; save(); UI.route();
+  }
+  function move(key, dir) {
+    var list = rowsOf(view.id).filter(function (x) { return x.kind === view.tab || view.tab === 'all'; });
+    var idx = list.map(function (x) { return x.k; }).indexOf(key); if (idx < 0) return;
+    var s = st(view.id);
+    list.forEach(function (x, i) { var e = s.edits[x.k] || (s.edits[x.k] = {}); if (e.order == null) e.order = i; });
+    var a = list[idx], b = list[idx + dir]; if (!b) return;
+    var ea = s.edits[a.k], eb = s.edits[b.k];
+    var tmp = ea.order; ea.order = eb.order; eb.order = tmp;
+    save(); UI.route();
+  }
+  function addToPlaylist(targetId, key) {
+    var c = rowsOf(view.id).filter(function (x) { return x.k === key; })[0];
+    var tgt = pl(targetId); if (!c || !tgt) return;
+    if (tgt.channels.some(function (x) { return x.url === c.url; })) return;
+    tgt.channels.push({ name: c.name, logo: c.logo, group: c.group, lang: c.lang, url: c.url, kind: c.kind });
+    UI.toast(UI.t('added'));
   }
 
   function refresh(id) {
-    var src = DB.sources.filter(function (s) { return s.id === id; })[0]; if (!src || !src.url) return;
+    var p = pl(id); if (!p || !p.url) return;
     UI.toast(UI.t('loading'));
-    fetch(src.url).then(function (r) { return r.text(); }).then(function (txt) {
-      var chans = parse(txt);
-      src.channels = chans;
-      src.count = chans.length; save(); UI.route(); UI.toast(UI.t('refreshed'));
+    fetch(p.url).then(function (r) { if (!r.ok) throw new Error('http'); return r.text(); }).then(function (txt) {
+      var chans = parse(txt), keep = {};
+      p.channels.forEach(function (c) { keep[c.url] = c; });
+      p.channels = chans.map(function (c) { return keep[c.url] || c; });
+      save(); UI.route(); UI.toast(UI.t('refreshed'));
     }).catch(function () { UI.toast(UI.t('sourceNote')); });
   }
 
   function addUrl(url) {
     if (!/^https?:\/\//.test(url)) { UI.toast(UI.t('badLink')); return; }
     var host = ''; try { host = new URL(url).host; } catch (e) {}
-    var id = 's' + Date.now();
-    var src = { id: id, name: host || 'M3U', url: url, kind: 'url', addedAt: Date.now(), count: 0, channels: [] };
-    DB.sources.unshift(src); save();
-    fetch(url).then(function (r) { if (!r.ok) throw new Error('http'); return r.text(); })
-      .then(function (txt) {
-        var chans = parse(txt);
-        src.channels = chans;
-        src.count = chans.length; save(); UI.toast(chans.length + ' ' + UI.t('channelsFound'));
-        location.hash = '#/player/' + id; UI.route();
-      })
-      .catch(function () {
-        save(); UI.toast(UI.t('sourceNote')); location.hash = '#/player/' + id; UI.route();
-      });
+    var id = 'p' + Date.now();
+    DB.playlists.unshift({ id: id, name: host || UI.t('playlistName'), url: url, kind: 'source', channels: [], addedAt: Date.now() });
+    save();
+    fetch(url).then(function (r) { if (!r.ok) throw new Error('http'); return r.text(); }).then(function (txt) {
+      var chans = parse(txt); var p = pl(id); p.channels = chans; save();
+      UI.toast(chans.length + ' ' + UI.t('items')); location.hash = '#/player/' + id; UI.route();
+    }).catch(function () {
+      UI.toast(UI.t('sourceNote')); location.hash = '#/player/' + id; UI.route();
+    });
   }
-
   function addText(name, txt) {
-    var chans = parse(txt); var id = 's' + Date.now();
-    DB.sources.unshift({ id: id, name: name, kind: 'file', addedAt: Date.now(), count: chans.length,
-      channels: chans });
+    var chans = parse(txt), id = 'p' + Date.now();
+    DB.playlists.unshift({ id: id, name: name, kind: 'file', channels: chans, addedAt: Date.now() });
     save(); location.hash = '#/player/' + id; UI.route();
   }
-
-  function newList() {
-    var name = prompt(UI.t('listName'));
-    if (!name) return;
-    DB.lists.push({ id: 'l' + Date.now(), name: name, keys: [] }); save(); UI.route();
-  }
-
-  var qTimer = null;
   function setQuery(val) {
     clearTimeout(qTimer);
-    qTimer = setTimeout(function () {
-      view.q = val || ''; UI.route();
-    }, 220);
+    qTimer = setTimeout(function () { view.q = val || ''; UI.route(); }, 220);
   }
 
-  return {
-    setQuery: setQuery,
-    render: render, act: act, addUrl: addUrl, addText: addText, newList: newList, parse: parse,
-    hydrate: function (arr) { return (arr || []).map(function (a) { return { name: a[0], logo: a[1], group: a[2], lang: a[3], url: a[4] }; }); }
-  };
+  return { render: render, act: act, addUrl: addUrl, addText: addText, setQuery: setQuery, parse: parse };
 })();
 
 </script>
@@ -1073,7 +1125,7 @@ var T = {
     added: 'أُضيف', deleted: 'حُذف', badLink: 'الرابط غير صحيح', parseFail: 'لم نجد قنوات في هذا الملف',
     loading: 'جارٍ التحميل…', fileNote: 'الملفات المحلية تبقى في هذه الجلسة فقط.',
     sourceNote: 'بعض المزوّدين يمنعون القراءة من المتصفح. إن لم يعمل، حمّل الملف وارفعه هنا.', linkLabel: 'رابط',
-    storageFull: 'ذاكرة الجهاز ممتلئة', myLists: 'قوائمي', newList: 'قائمة جديدة', listName: 'اسم القائمة',
+    storageFull: 'ذاكرة الجهاز ممتلئة', playlists: 'قوائمي', playlistsCount: 'قائمة', newPlaylist: 'قائمة جديدة', playlistName: 'اسم القائمة', create: 'إنشاء', renamePlaylist: 'تغيير اسم القائمة', items: 'عنصر', tvShort: 'قنوات', radioShort: 'إذاعات', vodShort: 'برامج', noChannels: 'ما كاين حتى عنصر فهاد القائمة.', myLists: 'قوائمي', newList: 'قائمة جديدة', listName: 'اسم القائمة',
     noLists: 'لا توجد قوائم بعد.', hiddenCount: 'مخفية', refresh: 'تحديث', refreshed: 'تم التحديث',
     retry: 'إعادة المحاولة', playFail: 'لم يعمل هذا البث', editChannel: 'تعديل القناة',
     nameLabel: 'الاسم', groupLabel: 'المجموعة', addToList: 'أضف إلى قائمة', cancel: 'إلغاء', save: 'حفظ',
@@ -1104,7 +1156,7 @@ var T = {
     added: 'Ajouté', deleted: 'Supprimé', badLink: 'Lien invalide', parseFail: 'Aucune chaîne trouvée dans ce fichier',
     loading: 'Chargement…', fileNote: 'Les fichiers locaux ne durent que cette session.',
     sourceNote: 'Certains fournisseurs bloquent la lecture depuis un navigateur. Si ça ne passe pas, chargez le fichier.', linkLabel: 'lien',
-    storageFull: 'Mémoire de l’appareil pleine', myLists: 'Mes listes', newList: 'Nouvelle liste', listName: 'Nom de la liste',
+    storageFull: 'Mémoire de l’appareil pleine', playlists: 'Mes listes', playlistsCount: 'listes', newPlaylist: 'Nouvelle liste', playlistName: 'Nom de la liste', create: 'Créer', renamePlaylist: 'Renommer la liste', items: 'éléments', tvShort: 'chaînes', radioShort: 'radios', vodShort: 'programmes', noChannels: 'Aucun élément dans cette liste.', myLists: 'Mes listes', newList: 'Nouvelle liste', listName: 'Nom de la liste',
     noLists: 'Aucune liste pour le moment.', hiddenCount: 'masquées', refresh: 'Actualiser', refreshed: 'Actualisé',
     retry: 'Réessayer', playFail: 'Ce flux ne démarre pas', editChannel: 'Modifier la chaîne',
     nameLabel: 'Nom', groupLabel: 'Groupe', addToList: 'Ajouter à une liste', cancel: 'Annuler', save: 'Enregistrer',
@@ -1135,7 +1187,7 @@ var T = {
     added: 'Added', deleted: 'Removed', badLink: 'Invalid link', parseFail: 'No channels found in this file',
     loading: 'Loading…', fileNote: 'Local files last for this session only.',
     sourceNote: 'Some providers block browser playback. If it does not play, download the file and load it here.', linkLabel: 'link',
-    storageFull: 'Device storage is full', myLists: 'My lists', newList: 'New list', listName: 'List name',
+    storageFull: 'Device storage is full', playlists: 'My playlists', playlistsCount: 'playlists', newPlaylist: 'New playlist', playlistName: 'Playlist name', create: 'Create', renamePlaylist: 'Rename playlist', items: 'items', tvShort: 'channels', radioShort: 'radios', vodShort: 'programmes', noChannels: 'Nothing in this playlist yet.', myLists: 'My lists', newList: 'New list', listName: 'List name',
     noLists: 'No lists yet.', hiddenCount: 'hidden', refresh: 'Refresh', refreshed: 'Refreshed',
     retry: 'Retry', playFail: 'This stream does not start', editChannel: 'Edit channel',
     nameLabel: 'Name', groupLabel: 'Group', addToList: 'Add to a list', cancel: 'Cancel', save: 'Save',
