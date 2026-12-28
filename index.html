@@ -228,6 +228,7 @@ input,textarea,select{font:inherit;color:inherit}
 }
 .ch-meta{display:flex;gap:6px;align-items:center;margin-top:3px;color:var(--dim);font-size:calc(10.5px * var(--scale))}
 .ch-meta .dot{width:3px;height:3px;border-radius:50%;background:currentColor}
+.badge-ext{position:absolute;top:7px;inset-inline-end:7px;min-width:18px;height:18px;padding:0 5px;border-radius:6px;display:grid;place-items:center;font-size:10px;font-weight:600;color:#C7CDDB;background:rgba(10,13,20,.72);border:1px solid var(--line-2)}
 .badge-live{position:absolute;top:7px;inset-inline-end:7px;width:6px;height:6px;border-radius:50%;background:var(--red);box-shadow:0 0 0 3px rgba(229,72,77,.18)}
 
 /* poster (library) */
@@ -536,30 +537,46 @@ window.BORJ_DATA = {
       src: 'https://snrt.player.easybroadcast.io/events/73_tamazight_tccybxt' },
 
     /* ---- France ---- */
-    { id: 'f24fr', short: 'F24', cat: 'fr', lang: 'fr', type: 'hls', color: '#0B5FA5', tag: 'news',
+    { id: 'f24fr', mode: 'external', page: 'https://www.france24.com/fr/direct', short: 'F24', cat: 'fr', lang: 'fr', type: 'hls', color: '#0B5FA5', tag: 'news',
       name: { ar: 'فرانس 24', fr: 'France 24', en: 'France 24' },
       src: 'https://static.france24.com/live/F24_FR_HI_HLS/live_web.m3u8' },
-    { id: 'cgtnfr', short: 'CGTN', cat: 'fr', lang: 'fr', type: 'hls', color: '#8E2C2C', tag: 'news',
+    { id: 'cgtnfr', mode: 'external', page: 'https://francais.cgtn.com/live', short: 'CGTN', cat: 'fr', lang: 'fr', type: 'hls', color: '#8E2C2C', tag: 'news',
       name: { ar: 'سي جي تي إن', fr: 'CGTN Français', en: 'CGTN French' },
       src: 'https://news.cgtn.com/resource/live/french/cgtn-f.m3u8' },
-    { id: 'f24en', short: 'F24', cat: 'fr', lang: 'en', type: 'hls', color: '#0B5FA5', tag: 'news',
+    { id: 'f24en', mode: 'external', page: 'https://www.france24.com/en/live', short: 'F24', cat: 'fr', lang: 'en', type: 'hls', color: '#0B5FA5', tag: 'news',
       name: { ar: 'فرانس 24 إنجليزي', fr: 'France 24 English', en: 'France 24 English' },
       src: 'https://static.france24.com/live/F24_EN_HI_HLS/live_web.m3u8' },
 
     /* ---- International / news ---- */
-    { id: 'f24ar', short: 'F24', cat: 'intl', lang: 'ar', type: 'hls', color: '#0B5FA5', tag: 'news',
+    { id: 'f24ar', mode: 'external', page: 'https://www.france24.com/ar/live', short: 'F24', cat: 'intl', lang: 'ar', type: 'hls', color: '#0B5FA5', tag: 'news',
       name: { ar: 'فرانس 24 عربية', fr: 'France 24 Arabe', en: 'France 24 Arabic' },
       src: 'https://static.france24.com/live/F24_AR_HI_HLS/live_web.m3u8' },
-    { id: 'aja', short: 'AJ', cat: 'intl', lang: 'ar', type: 'hls', color: '#B4884A', tag: 'news',
+    { id: 'aja', mode: 'external', page: 'https://www.aljazeera.net/live', short: 'AJ', cat: 'intl', lang: 'ar', type: 'hls', color: '#B4884A', tag: 'news',
       name: { ar: 'الجزيرة', fr: 'Al Jazeera', en: 'Al Jazeera' },
       src: 'https://live-hls-web-aja.getaj.net/AJA/index.m3u8' },
-    { id: 'cgtnar', short: 'CGTN', cat: 'intl', lang: 'ar', type: 'hls', color: '#8E2C2C', tag: 'news',
+    { id: 'cgtnar', mode: 'external', page: 'https://arabic.cgtn.com/live', short: 'CGTN', cat: 'intl', lang: 'ar', type: 'hls', color: '#8E2C2C', tag: 'news',
       name: { ar: 'سي جي تي إن عربية', fr: 'CGTN Arabe', en: 'CGTN Arabic' },
       src: 'https://news.cgtn.com/resource/live/arabic/cgtn-a.m3u8' },
-    { id: 'cgtnen', short: 'CGTN', cat: 'intl', lang: 'en', type: 'hls', color: '#8E2C2C', tag: 'news',
+    { id: 'cgtnen', mode: 'external', page: 'https://www.cgtn.com/live', short: 'CGTN', cat: 'intl', lang: 'en', type: 'hls', color: '#8E2C2C', tag: 'news',
       name: { ar: 'سي جي تي إن إنجليزي', fr: 'CGTN English', en: 'CGTN English' },
       src: 'https://news.cgtn.com/resource/live/english/cgtn-news.m3u8' },
 
+
+    { id: 'alarabiya', short: 'ARB', cat: 'intl', lang: 'ar', type: 'hls', color: '#123B6D', tag: 'news',
+      name: { ar: 'العربية', fr: 'Al Arabiya', en: 'Al Arabiya' },
+      src: 'https://live.alarabiya.net/alarabiapublish/alarabiya.smil/playlist.m3u8' },
+    { id: 'skynewsar', short: 'SNA', cat: 'intl', lang: 'ar', type: 'hls', color: '#0E4C7A', tag: 'news',
+      name: { ar: 'سكاي نيوز عربية', fr: 'Sky News Arabia', en: 'Sky News Arabia' },
+      src: 'https://stream.skynewsarabia.com/hls/sna.m3u8' },
+    { id: 'trtarabi', short: 'TRT', cat: 'intl', lang: 'ar', type: 'hls', color: '#1F5C8B', tag: 'news',
+      name: { ar: 'تي آر تي عربي', fr: 'TRT Arabi', en: 'TRT Arabi' },
+      src: 'https://tv-trtarabi.medya.trt.com.tr/master.m3u8' },
+    { id: 'dwen', short: 'DW', cat: 'intl', lang: 'en', type: 'hls', color: '#0C4A6E', tag: 'news',
+      name: { ar: 'دي دبليو إنجليزي', fr: 'DW English', en: 'DW English' },
+      src: 'https://dwamdstream102.akamaized.net/hls/live/2015525/dwstream102/index.m3u8' },
+    { id: 'dwar', short: 'DW', cat: 'intl', lang: 'ar', type: 'hls', color: '#0C4A6E', tag: 'news',
+      name: { ar: 'دي دبليو عربية', fr: 'DW Arabe', en: 'DW Arabic' },
+      src: 'https://dwamdstream103.akamaized.net/hls/live/2015526/dwstream103/index.m3u8' },
     { id: 'trtworld', cat: 'intl', lang: 'en', type: 'hls', color: '#1F5C8B', tag: 'news',
       name: { ar: 'تي آر تي وورلد', fr: 'TRT World', en: 'TRT World' },
       src: 'https://tv-trtworld.medya.trt.com.tr/master.m3u8' },
@@ -568,12 +585,9 @@ window.BORJ_DATA = {
       src: 'https://d2e1asnsl7br7b.cloudfront.net/7782e205e72f43aeb4a48ec97f66ebbe/index.m3u8' },
 
     /* ---- Sport (free, official) ---- */
-    { id: 'redbulltv', cat: 'sport', lang: 'en', type: 'hls', color: '#1B3A6B', tag: 'sport',
-      name: { ar: 'ريد بُل تي في', fr: 'Red Bull TV', en: 'Red Bull TV' },
-      src: 'https://rbmn-live.akamaized.net/hls/live/590964/BoRB-AT/master.m3u8' },
 
     /* ---- Documentary ---- */
-    { id: 'cgtndoc', short: 'DOC', cat: 'doc', lang: 'en', type: 'hls', color: '#3F5D3A', tag: 'doc',
+    { id: 'cgtndoc', mode: 'external', page: 'https://www.cgtn.com/live', short: 'DOC', cat: 'doc', lang: 'en', type: 'hls', color: '#3F5D3A', tag: 'doc',
       name: { ar: 'سي جي تي إن وثائقيات', fr: 'CGTN Documentary', en: 'CGTN Documentary' },
       src: 'https://news.cgtn.com/resource/live/document/cgtn-doc.m3u8' }
   ],
@@ -689,7 +703,7 @@ var T = {
     radioTitle: 'الراديو', nowPlaying: 'يُشغَّل الآن', stop: 'إيقاف',
     about: 'حول التطبيق', legal: 'كل قناة ومحطة هنا تبث رسمياً ومجاناً. القنوات المدفوعة تُفتح فقط برابط اشتراكك في المشغّل.',
     errorStream: 'لم نتمكن من تشغيل هذا البث هنا.', openExternal: 'افتح في نافذة',
-    ownSite: 'هذه القناة تبثّ من موقعها الرسمي، ومشغّلها لا يسمح بالعرض داخل تطبيقات أخرى.', openOfficial: 'افتح الموقع الرسمي', moreChannels: 'قنوات أخرى',
+    opensOnSite: 'تُفتح على موقعها الرسمي', ownSite: 'هذه القناة تبثّ من موقعها الرسمي، ومشغّلها لا يسمح بالعرض داخل تطبيقات أخرى.', openOfficial: 'افتح الموقع الرسمي', moreChannels: 'قنوات أخرى',
     added: 'أُضيف', deleted: 'حُذف', badLink: 'الرابط غير صحيح', parseFail: 'لم نجد قنوات في هذا الملف',
     loading: 'جارٍ التحميل…', fileNote: 'الملفات المحلية تبقى في هذه الجلسة فقط.',
     sourceNote: 'بعض المزوّدين يمنعون القراءة من المتصفح. إن لم يعمل، حمّل الملف وارفعه هنا.', linkLabel: 'رابط', tvMode: 'نسخة التلفزيون'
@@ -713,7 +727,7 @@ var T = {
     radioTitle: 'Radio', nowPlaying: 'En lecture', stop: 'Arrêter',
     about: 'À propos', legal: 'Chaque chaîne et station ici diffuse officiellement et gratuitement. Les chaînes payantes ne s’ouvrent qu’avec votre abonnement, dans le lecteur.',
     errorStream: 'Ce flux ne démarre pas ici.', openExternal: 'Ouvrir dans une fenêtre',
-    ownSite: 'Cette chaîne diffuse depuis son site officiel, et son lecteur n’autorise pas la lecture dans une autre application.', openOfficial: 'Ouvrir le site officiel', moreChannels: 'Autres chaînes',
+    opensOnSite: 'S’ouvre sur son site officiel', ownSite: 'Cette chaîne diffuse depuis son site officiel, et son lecteur n’autorise pas la lecture dans une autre application.', openOfficial: 'Ouvrir le site officiel', moreChannels: 'Autres chaînes',
     added: 'Ajouté', deleted: 'Supprimé', badLink: 'Lien invalide', parseFail: 'Aucune chaîne trouvée dans ce fichier',
     loading: 'Chargement…', fileNote: 'Les fichiers locaux ne durent que cette session.',
     sourceNote: 'Certains fournisseurs bloquent la lecture depuis un navigateur. Si ça ne passe pas, chargez le fichier.', linkLabel: 'lien', tvMode: 'Version TV'
@@ -737,7 +751,7 @@ var T = {
     radioTitle: 'Radio', nowPlaying: 'Now playing', stop: 'Stop',
     about: 'About', legal: 'Every channel and station here broadcasts officially and for free. Paid channels open only through your own subscription in Player.',
     errorStream: 'This stream does not start here.', openExternal: 'Open in a window',
-    ownSite: 'This channel streams from its own site, and its player does not allow playback inside another app.', openOfficial: 'Open the official site', moreChannels: 'More channels',
+    opensOnSite: 'Opens on its official site', ownSite: 'This channel streams from its own site, and its player does not allow playback inside another app.', openOfficial: 'Open the official site', moreChannels: 'More channels',
     added: 'Added', deleted: 'Removed', badLink: 'Invalid link', parseFail: 'No channels found in this file',
     loading: 'Loading…', fileNote: 'Local files last for this session only.',
     sourceNote: 'Some providers block browser playback. If it does not play, download the file and load it here.', linkLabel: 'link', tvMode: 'TV version'
@@ -837,8 +851,10 @@ function mono(o) {
   return esc((n[0] || '?').toUpperCase());
 }
 function chCard(c) {
-  return '<a class="ch-card" href="#/watch/' + c.id + '" style="--tint:' + c.color + '">' +
-    '<div class="ch-thumb"><span class="ch-mono">' + mono(c) + '</span><span class="badge-live"></span></div>' +
+  var ext = c.mode === 'external';
+  return '<a class="ch-card' + (ext ? ' is-ext' : '') + '" href="#/watch/' + c.id + '" style="--tint:' + c.color + '">' +
+    '<div class="ch-thumb"><span class="ch-mono">' + mono(c) + '</span>' +
+    (ext ? '<span class="badge-ext" title="' + esc(t('opensOnSite')) + '">↗</span>' : '<span class="badge-live"></span>') + '</div>' +
     '<div class="ch-body"><div class="ch-name">' + esc(nm(c)) + '</div>' +
     '<div class="ch-meta"><span>' + esc(tg(c.tag)) + '</span><span class="dot"></span><span>' + esc(cl(c.lang)) + '</span></div></div></a>';
 }
