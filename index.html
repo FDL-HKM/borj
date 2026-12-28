@@ -516,22 +516,22 @@ window.BORJ_DATA = {
   /* type: 'hls' = direct HLS stream, 'embed' = broadcaster's official player */
   channels: [
     /* ---- Morocco (SNRT official players) ---- */
-    { id: 'alaoula', short: 'AOU', cat: 'ma', lang: 'ar', type: 'embed', color: '#C2452F', tag: 'general',
+    { id: 'alaoula', mode: 'external', page: 'https://snrtlive.ma/fr/al-aoula', short: 'AOU', cat: 'ma', lang: 'ar', type: 'embed', color: '#C2452F', tag: 'general',
       name: { ar: 'الأولى', fr: 'Al Aoula', en: 'Al Aoula' },
       src: 'https://snrt.player.easybroadcast.io/events/73_aloula_w1dqfwm' },
-    { id: 'arryadia', short: 'ARR', cat: 'ma', lang: 'ar', type: 'embed', color: '#1F7A54', tag: 'sport',
+    { id: 'arryadia', mode: 'external', page: 'https://snrtlive.ma/fr/arryadia', short: 'ARR', cat: 'ma', lang: 'ar', type: 'embed', color: '#1F7A54', tag: 'sport',
       name: { ar: 'الرياضية', fr: 'Arryadia', en: 'Arryadia' },
       src: 'https://snrt.player.easybroadcast.io/events/73_arryadia_k2tgcj0' },
-    { id: 'arrabia', short: 'ARB', cat: 'ma', lang: 'ar', type: 'embed', color: '#7A4FA0', tag: 'culture',
+    { id: 'arrabia', mode: 'external', page: 'https://snrtlive.ma/fr/athaqafia', short: 'ARB', cat: 'ma', lang: 'ar', type: 'embed', color: '#7A4FA0', tag: 'culture',
       name: { ar: 'الثقافية', fr: 'Arrabia', en: 'Arrabia' },
       src: 'https://snrt.player.easybroadcast.io/events/73_arrabia_hthcj4p' },
-    { id: 'almaghribia', short: 'MAG', cat: 'ma', lang: 'ar', type: 'embed', color: '#B7862B', tag: 'general',
+    { id: 'almaghribia', mode: 'external', page: 'https://snrtlive.ma/fr/almaghribia', short: 'MAG', cat: 'ma', lang: 'ar', type: 'embed', color: '#B7862B', tag: 'general',
       name: { ar: 'المغربية', fr: 'Al Maghribia', en: 'Al Maghribia' },
       src: 'https://snrt.player.easybroadcast.io/events/73_almaghribia_83tz85q' },
-    { id: 'assadissa', short: 'ASS', cat: 'ma', lang: 'ar', type: 'embed', color: '#2A6E8F', tag: 'religion',
+    { id: 'assadissa', mode: 'external', page: 'https://snrtlive.ma/fr/assadissa', short: 'ASS', cat: 'ma', lang: 'ar', type: 'embed', color: '#2A6E8F', tag: 'religion',
       name: { ar: 'السادسة', fr: 'Assadissa', en: 'Assadissa' },
       src: 'https://snrt.player.easybroadcast.io/events/73_assadissa_7b7u5n1' },
-    { id: 'tamazight', short: 'TAM', cat: 'ma', lang: 'tm', type: 'embed', color: '#8A6A2E', tag: 'general',
+    { id: 'tamazight', mode: 'external', page: 'https://snrtlive.ma/fr/tamazight', short: 'TAM', cat: 'ma', lang: 'tm', type: 'embed', color: '#8A6A2E', tag: 'general',
       name: { ar: 'تمازيغت', fr: 'Tamazight', en: 'Tamazight' },
       src: 'https://snrt.player.easybroadcast.io/events/73_tamazight_tccybxt' },
 
@@ -559,6 +559,13 @@ window.BORJ_DATA = {
     { id: 'cgtnen', short: 'CGTN', cat: 'intl', lang: 'en', type: 'hls', color: '#8E2C2C', tag: 'news',
       name: { ar: 'سي جي تي إن إنجليزي', fr: 'CGTN English', en: 'CGTN English' },
       src: 'https://news.cgtn.com/resource/live/english/cgtn-news.m3u8' },
+
+    { id: 'trtworld', cat: 'intl', lang: 'en', type: 'hls', color: '#1F5C8B', tag: 'news',
+      name: { ar: 'تي آر تي وورلد', fr: 'TRT World', en: 'TRT World' },
+      src: 'https://tv-trtworld.medya.trt.com.tr/master.m3u8' },
+    { id: 'abcnews', cat: 'intl', lang: 'en', type: 'hls', color: '#3A3F52', tag: 'news',
+      name: { ar: 'إيه بي سي نيوز', fr: 'ABC News Live', en: 'ABC News Live' },
+      src: 'https://d2e1asnsl7br7b.cloudfront.net/7782e205e72f43aeb4a48ec97f66ebbe/index.m3u8' },
 
     /* ---- Sport (free, official) ---- */
     { id: 'redbulltv', cat: 'sport', lang: 'en', type: 'hls', color: '#1B3A6B', tag: 'sport',
@@ -682,6 +689,7 @@ var T = {
     radioTitle: 'الراديو', nowPlaying: 'يُشغَّل الآن', stop: 'إيقاف',
     about: 'حول التطبيق', legal: 'كل قناة ومحطة هنا تبث رسمياً ومجاناً. القنوات المدفوعة تُفتح فقط برابط اشتراكك في المشغّل.',
     errorStream: 'لم نتمكن من تشغيل هذا البث هنا.', openExternal: 'افتح في نافذة',
+    ownSite: 'هذه القناة تبثّ من موقعها الرسمي، ومشغّلها لا يسمح بالعرض داخل تطبيقات أخرى.', openOfficial: 'افتح الموقع الرسمي', moreChannels: 'قنوات أخرى',
     added: 'أُضيف', deleted: 'حُذف', badLink: 'الرابط غير صحيح', parseFail: 'لم نجد قنوات في هذا الملف',
     loading: 'جارٍ التحميل…', fileNote: 'الملفات المحلية تبقى في هذه الجلسة فقط.',
     sourceNote: 'بعض المزوّدين يمنعون القراءة من المتصفح. إن لم يعمل، حمّل الملف وارفعه هنا.', linkLabel: 'رابط', tvMode: 'نسخة التلفزيون'
@@ -705,6 +713,7 @@ var T = {
     radioTitle: 'Radio', nowPlaying: 'En lecture', stop: 'Arrêter',
     about: 'À propos', legal: 'Chaque chaîne et station ici diffuse officiellement et gratuitement. Les chaînes payantes ne s’ouvrent qu’avec votre abonnement, dans le lecteur.',
     errorStream: 'Ce flux ne démarre pas ici.', openExternal: 'Ouvrir dans une fenêtre',
+    ownSite: 'Cette chaîne diffuse depuis son site officiel, et son lecteur n’autorise pas la lecture dans une autre application.', openOfficial: 'Ouvrir le site officiel', moreChannels: 'Autres chaînes',
     added: 'Ajouté', deleted: 'Supprimé', badLink: 'Lien invalide', parseFail: 'Aucune chaîne trouvée dans ce fichier',
     loading: 'Chargement…', fileNote: 'Les fichiers locaux ne durent que cette session.',
     sourceNote: 'Certains fournisseurs bloquent la lecture depuis un navigateur. Si ça ne passe pas, chargez le fichier.', linkLabel: 'lien', tvMode: 'Version TV'
@@ -728,6 +737,7 @@ var T = {
     radioTitle: 'Radio', nowPlaying: 'Now playing', stop: 'Stop',
     about: 'About', legal: 'Every channel and station here broadcasts officially and for free. Paid channels open only through your own subscription in Player.',
     errorStream: 'This stream does not start here.', openExternal: 'Open in a window',
+    ownSite: 'This channel streams from its own site, and its player does not allow playback inside another app.', openOfficial: 'Open the official site', moreChannels: 'More channels',
     added: 'Added', deleted: 'Removed', badLink: 'Invalid link', parseFail: 'No channels found in this file',
     loading: 'Loading…', fileNote: 'Local files last for this session only.',
     sourceNote: 'Some providers block browser playback. If it does not play, download the file and load it here.', linkLabel: 'link', tvMode: 'TV version'
@@ -909,17 +919,24 @@ function viewWatch(v, id) {
   var c = D.channels.find(function (x) { return x.id === id; }) || D.radio.find(function (x) { return x.id === id; });
   if (!c) { location.hash = '#/tv'; return; }
   var isRadio = !c.type;
+  var external = c.mode === 'external';
   v.innerHTML =
-    (isRadio ? '' : '<div class="player-frame" id="frame"><div class="player-fallback">' + esc(t('loading')) + '</div></div>') +
+    (isRadio || external ? '' : '<div class="player-frame" id="frame"><div class="player-fallback">' + esc(t('loading')) + '</div></div>') +
+    (external ? '<div class="notice" style="margin-top:12px">' + ICON.info + '<div>' + esc(t('ownSite')) +
+       '<div style="margin-top:10px"><a class="btn btn-primary" style="padding:9px 16px" href="' + esc(c.page) + '" target="_blank" rel="noopener">' + esc(t('openOfficial')) + '</a></div></div></div>' : '') +
     '<div class="watch-head"><span class="ch-mono" style="background:' + c.color + '">' + mono(c) + '</span>' +
       '<div><h2 class="watch-title">' + esc(nm(c)) + '</h2>' +
       '<div class="watch-sub">' + esc(tg(c.tag || c.kind)) + ' · ' + esc(cl(c.lang)) + (isRadio ? '' : ' · ' + esc(t('live'))) + '</div></div></div>' +
     '<div class="watch-actions">' +
       (isRadio ? '<button class="btn btn-primary" data-radio="' + c.id + '">' + ICON.play + esc(t('watchNow')) + '</button>'
-               : '<a class="btn" href="' + esc(c.src) + '" target="_blank" rel="noopener">' + esc(t('openExternal')) + '</a>') +
+               : (external ? '' : '<a class="btn" href="' + esc(c.src) + '" target="_blank" rel="noopener">' + esc(t('openExternal')) + '</a>')) +
       '<a class="btn" href="#/tv">' + esc(t('browseTv')) + '</a></div>' +
+    (function () {
+      var rel = D.channels.filter(function (x) { return x.id !== c.id && (x.cat === c.cat || x.tag === c.tag); }).slice(0, 8);
+      return rel.length ? '<section class="section"><div class="section-head"><h2>' + esc(t('moreChannels')) + '</h2></div>' + rail(rel.map(chCard)) + '</section>' : '';
+    })() +
     '<div class="footnote">' + esc(t('legal')) + '</div>';
-  if (!isRadio) mountChannel(c);
+  if (!isRadio && !external) mountChannel(c);
 }
 
 function viewLibrary(v, kind) {
