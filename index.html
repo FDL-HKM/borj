@@ -546,6 +546,11 @@ window.BORJ_DATA = {
       name: { ar: 'سي جي تي إن إنجليزي', fr: 'CGTN English', en: 'CGTN English' },
       src: 'https://news.cgtn.com/resource/live/english/cgtn-news.m3u8' },
 
+    /* ---- Sport (free, official) ---- */
+    { id: 'redbulltv', cat: 'sport', lang: 'en', type: 'hls', color: '#1B3A6B', tag: 'sport',
+      name: { ar: 'ريد بُل تي في', fr: 'Red Bull TV', en: 'Red Bull TV' },
+      src: 'https://rbmn-live.akamaized.net/hls/live/590964/BoRB-AT/master.m3u8' },
+
     /* ---- Documentary ---- */
     { id: 'cgtndoc', short: 'DOC', cat: 'doc', lang: 'en', type: 'hls', color: '#3F5D3A', tag: 'doc',
       name: { ar: 'سي جي تي إن وثائقيات', fr: 'CGTN Documentary', en: 'CGTN Documentary' },
@@ -566,6 +571,8 @@ window.BORJ_DATA = {
   radio: [
     { id: 'mfm', short: 'MFM',      cat: 'ma', lang: 'ar', color: '#C2452F', name: { ar: 'إم إف إم', fr: 'MFM', en: 'MFM' }, src: 'https://mfm.ice.infomaniak.ch/mfm-128.mp3', kind: 'music' },
     { id: 'hitradio', short: 'HIT', cat: 'ma', lang: 'ar', color: '#D4562E', name: { ar: 'هيت راديو', fr: 'Hit Radio', en: 'Hit Radio' }, src: 'https://hitradio-maroc.ice.infomaniak.ch/hitradio-maroc-128.mp3', kind: 'music' },
+    { id: 'chadafm',  cat: 'ma', lang: 'ar', color: '#8E2C5A', name: { ar: 'شذى إف إم', fr: 'Chada FM', en: 'Chada FM' }, src: 'https://chadafm.ice.infomaniak.ch/chadafm-128.aac', kind: 'music' },
+    { id: 'medinafm', cat: 'ma', lang: 'ar', color: '#2A6E8F', name: { ar: 'مدينة إف إم', fr: 'Medina FM', en: 'Medina FM' }, src: 'https://medinafm.ice.infomaniak.ch/medinafm-128.mp3', kind: 'music' },
     { id: 'radiomars', short: 'MRS',cat: 'ma', lang: 'ar', color: '#1F7A54', name: { ar: 'راديو مارس', fr: 'Radio Mars', en: 'Radio Mars' }, src: 'https://radiomars.ice.infomaniak.ch/radiomars-128.mp3', kind: 'sport' },
 
     { id: 'franceinter', short: 'FI', cat: 'fr', lang: 'fr', color: '#8E2C5A', name: { ar: 'فرانس أنتير', fr: 'France Inter', en: 'France Inter' }, src: 'https://icecast.radiofrance.fr/franceinter-midfi.mp3', kind: 'talk' },
@@ -597,17 +604,17 @@ window.BORJ_DATA = {
   /* Plain statements the app makes instead of filling a package with something it does not have the right to carry */
   notes: {
     movie: {
-      ar: 'لا نوزّع قنوات أفلام مشفّرة ولا قوائم مسروقة. شاهد ما تملكه في «مكتبتي»، أو أضف اشتراكك في صفحة Player.',
-      fr: 'Aucune chaîne de cinéma cryptée ni liste pirate ici. Regardez vos propres fichiers dans « Ma bibliothèque », ou ajoutez votre abonnement dans Player.',
+      ar: 'لا نوزّع قنوات أفلام مشفّرة ولا قوائم مسروقة. شاهد ما تملكه في «مكتبتي»، أو أضف اشتراكك في صفحة المشغّل.',
+      fr: 'Aucune chaîne de cinéma cryptée ni liste pirate ici. Regardez vos propres fichiers dans « Ma bibliothèque », ou ajoutez votre abonnement dans le lecteur.',
       en: 'No encrypted movie channels and no scraped lists. Watch your own files in My Library, or add your subscription on the Player page.'
     },
     sport: {
-      ar: 'الرياضية متوفرة رسمياً ومجاناً. باقي القنوات الرياضية مدفوعة، وتُفتح فقط برابط اشتراكك في صفحة Player.',
-      fr: 'Arryadia est disponible officiellement et gratuitement. Les autres chaînes sportives sont payantes et ne s’ouvrent qu’avec votre abonnement dans Player.',
+      ar: 'الرياضية متوفرة رسمياً ومجاناً. باقي القنوات الرياضية مدفوعة، وتُفتح فقط برابط اشتراكك في صفحة المشغّل.',
+      fr: 'Arryadia est disponible officiellement et gratuitement. Les autres chaînes sportives sont payantes et ne s’ouvrent qu’avec votre abonnement dans le lecteur.',
       en: 'Arryadia is official and free. Other sports channels are paid and open only through your own subscription in the Player page.'
     },
     doc: {
-      ar: 'قناة وثائقية مجانية واحدة الآن. أضف ما تشترك فيه من صفحة Player، أو ارفع ملفاتك في «مكتبتي».',
+      ar: 'قناة وثائقية مجانية واحدة الآن. أضف ما تشترك فيه من صفحة المشغّل، أو ارفع ملفاتك في «مكتبتي».',
       fr: 'Une chaîne documentaire gratuite pour le moment. Ajoutez vos abonnements depuis Player, ou vos fichiers dans « Ma bibliothèque ».',
       en: 'One free documentary channel for now. Add your subscriptions from Player, or your own files in My Library.'
     }
@@ -643,34 +650,34 @@ var S = {
 
 var T = {
   ar: {
-    home: 'الرئيسية', tv: 'التلفزيون', movies: 'الأفلام', radio: 'الراديو', player: 'Player',
+    home: 'الرئيسية', tv: 'التلفزيون', movies: 'الأفلام', radio: 'الراديو', player: 'مشغّل',
     series: 'المسلسلات', watch: 'مشاهدة', live: 'مباشر الآن', openChannel: 'شاهد القناة',
     all: 'الكل', search: 'بحث', searchPh: 'قناة، محطة، فيلم…', close: 'إغلاق', noResults: 'لا نتائج',
     tonight: 'الليلة على بُرج', heroTitle: 'قنوات المغرب، فرنسا والعالم — مباشرة',
-    heroText: 'بث رسمي مجاني، راديو بأربع باقات، وplayer لرابط اشتراكك أنت. بلا قوائم مسروقة.',
+    heroText: 'بث رسمي مجاني، راديو بأربع باقات، ومشغّل تضيف فيه رابط اشتراكك أنت. بلا قوائم مسروقة.',
     watchNow: 'شاهد الآن', browseTv: 'تصفح القنوات',
     maChannels: 'قنوات مغربية', frChannels: 'قنوات فرنسية', liveRadio: 'راديو مباشر', seeAll: 'الكل',
     packages: 'الباقات', filterLang: 'اللغة', channels: 'قناة', stations: 'محطة',
     myLibrary: 'مكتبتي', libEmptyT: 'المكتبة خاوية',
-    libEmptyP: 'هنا كتحط الأفلام والمسلسلات اللي عندك نتا: ملف من الهاتف، ولا رابط مباشر. التطبيق ما كيجيبش من عندو أفلام مقرصنة.',
+    libEmptyP: 'هنا تضع أفلامك ومسلسلاتك: ملف من الهاتف، أو رابط مباشر. التطبيق لا يجلب أفلاماً من عنده.',
     addFile: 'زيد ملف', addLink: 'زيد رابط', linkPh: 'رابط مباشر (mp4 أو m3u8)',
     titlePh: 'العنوان', add: 'زيد', remove: 'حذف',
-    playerTitle: 'Player', playerSub: 'لصق رابط M3U من المزوّد ديالك، ولا تحميل ملف. المحتوى ديالك، والتطبيق غير كيشغّله.',
-    m3uPh: 'https://مزوّدك/playlist.m3u', addSource: 'زيد المصدر', orFile: 'ولا حمّل ملف M3U',
+    playerTitle: 'المشغّل', playerSub: 'ألصق رابط M3U من المزوّد، أو حمّل ملفاً. المحتوى محتواك، والتطبيق يشغّله فقط.',
+    m3uPh: 'https://المزوّد/playlist.m3u', addSource: 'زيد المصدر', orFile: 'ولا حمّل ملف M3U',
     sources: 'المصادر', noSources: 'ما كاين حتى مصدر دابا.', openSource: 'افتح', channelsFound: 'قناة',
-    radioTitle: 'الراديو', nowPlaying: 'كيتشغل دابا', stop: 'إيقاف',
-    about: 'حول التطبيق', legal: 'كل قناة ومحطة هنا كتبث رسمياً ومجاناً. القنوات المدفوعة كتتفتح غير برابط اشتراكك فـ Player.',
-    errorStream: 'ما قدرناش نشغّلو هاد البث هنا.', openExternal: 'حل فالنافذة',
-    added: 'تزاد', deleted: 'تحيد', badLink: 'الرابط ماشي صحيح', parseFail: 'ما لقيناش قنوات فهاد الملف',
-    loading: 'كيتحمّل…', fileNote: 'الملفات المحلية كتبقى غير فهاد الجلسة.',
-    sourceNote: 'بعض المزوّدين كيمنعو القراءة من المتصفح. إلا ما تدارش، حمّل الملف وارفعو.', tvMode: 'نسخة التلفزيون'
+    radioTitle: 'الراديو', nowPlaying: 'يُشغَّل الآن', stop: 'إيقاف',
+    about: 'حول التطبيق', legal: 'كل قناة ومحطة هنا تبث رسمياً ومجاناً. القنوات المدفوعة تُفتح فقط برابط اشتراكك في المشغّل.',
+    errorStream: 'لم نتمكن من تشغيل هذا البث هنا.', openExternal: 'افتح في نافذة',
+    added: 'أُضيف', deleted: 'حُذف', badLink: 'الرابط غير صحيح', parseFail: 'لم نجد قنوات في هذا الملف',
+    loading: 'جارٍ التحميل…', fileNote: 'الملفات المحلية تبقى في هذه الجلسة فقط.',
+    sourceNote: 'بعض المزوّدين يمنعون القراءة من المتصفح. إن لم يعمل، حمّل الملف وارفعه هنا.', tvMode: 'نسخة التلفزيون'
   },
   fr: {
-    home: 'Accueil', tv: 'TV', movies: 'Films', radio: 'Radio', player: 'Player',
+    home: 'Accueil', tv: 'TV', movies: 'Films', radio: 'Radio', player: 'Lecteur',
     series: 'Séries', watch: 'Regarder', live: 'En direct', openChannel: 'Ouvrir la chaîne',
     all: 'Tout', search: 'Rechercher', searchPh: 'Chaîne, station, film…', close: 'Fermer', noResults: 'Aucun résultat',
     tonight: 'Ce soir sur BORJ', heroTitle: 'Le Maroc, la France et le monde — en direct',
-    heroText: 'Flux officiels gratuits, radio en quatre bouquets, et un player pour votre propre abonnement. Aucune liste pirate.',
+    heroText: 'Flux officiels gratuits, radio en quatre bouquets, et un lecteur pour votre propre abonnement. Aucune liste pirate.',
     watchNow: 'Regarder', browseTv: 'Voir les chaînes',
     maChannels: 'Chaînes marocaines', frChannels: 'Chaînes françaises', liveRadio: 'Radio en direct', seeAll: 'Tout voir',
     packages: 'Bouquets', filterLang: 'Langue', channels: 'chaînes', stations: 'stations',
@@ -678,7 +685,7 @@ var T = {
     libEmptyP: 'Ici vous mettez vos films et séries : un fichier du téléphone, ou un lien direct. L’app n’apporte aucun film piraté.',
     addFile: 'Ajouter un fichier', addLink: 'Ajouter un lien', linkPh: 'Lien direct (mp4 ou m3u8)',
     titlePh: 'Titre', add: 'Ajouter', remove: 'Supprimer',
-    playerTitle: 'Player', playerSub: 'Collez le lien M3U de votre fournisseur, ou chargez un fichier. Votre contenu, votre abonnement.',
+    playerTitle: 'Lecteur', playerSub: 'Collez le lien M3U de votre fournisseur, ou chargez un fichier. Votre contenu, votre abonnement.',
     m3uPh: 'https://votre-fournisseur/playlist.m3u', addSource: 'Ajouter la source', orFile: 'ou chargez un fichier M3U',
     sources: 'Sources', noSources: 'Aucune source pour le moment.', openSource: 'Ouvrir', channelsFound: 'chaînes',
     radioTitle: 'Radio', nowPlaying: 'En lecture', stop: 'Arrêter',
