@@ -1365,6 +1365,15 @@ function renderTabs() {
   }).join('');
 }
 
+/* keep the focused control on screen when a TV remote moves through the page */
+document.addEventListener('focusin', function (e) {
+  var el = e.target;
+  if (!el || !el.scrollIntoView) return;
+  if (document.body.classList.contains('tv') || matchMedia('(hover: none)').matches) {
+    el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
+});
+
 function applyDir() {
   document.documentElement.lang = S.lang;
   document.documentElement.dir = S.lang === 'ar' ? 'rtl' : 'ltr';
