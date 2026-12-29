@@ -513,6 +513,19 @@ body.tv .search-panel{grid-area:top}
 .pl-radio-stage{display:flex;align-items:center;gap:12px;padding:18px;background:linear-gradient(160deg,#161D2B,#0C1017)}
 .pl-radio-stage strong{font-size:15px;font-weight:600}
 
+/* ---- v3: cross-source lists, favourites page, play-through ---- */
+.pl-name{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.3}
+.pl-tools{flex-wrap:wrap;justify-content:flex-start;gap:8px}
+.pl-tools .pl-sub{margin-inline-start:auto}
+.pl-badge{display:inline-block;font-size:calc(10px * var(--scale));letter-spacing:.04em;color:var(--amber);background:var(--amber-soft);border:1px solid rgba(240,169,59,.3);border-radius:6px;padding:1px 6px;margin-bottom:6px}
+.pl-stagebar{display:flex;align-items:center;gap:10px;margin:10px var(--pad) 0;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.02)}
+.pl-stageinfo{flex:1;min-width:0;font-size:calc(11.5px * var(--scale));color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pl-stageinfo b{color:var(--txt);font-weight:600}
+.pl-nav{width:34px;height:34px;border-radius:10px;border:1px solid var(--line-2);background:rgba(255,255,255,.03);color:var(--txt);font-size:18px;line-height:1;display:grid;place-items:center}
+.pl-nav:disabled{opacity:.35}
+.pl-chips{flex-wrap:wrap;overflow:visible;row-gap:8px}
+.pl-src{display:inline-block;font-style:normal;font-size:calc(10px * var(--scale));color:var(--mut);background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:5px;padding:0 5px;margin-inline-end:6px;vertical-align:1px}
+
 </style>
 </head>
 <body>
@@ -728,6 +741,12 @@ window.BORJ_PLAYER = (function () {
     try { var raw = localStorage.getItem(KEY); if (raw) DB = JSON.parse(raw); } catch (e) {}
     if (!DB.playlists) DB.playlists = [];
     if (!DB.state) DB.state = {};
+    if (!DB.favs) DB.favs = {};
+    // one-time: favourites used to live per playlist; lift them to the device-wide set
+    Object.keys(DB.state).forEach(function (id) {
+      var ed = DB.state[id].edits || {};
+      Object.keys(ed).forEach(function (k) { if (ed[k] && ed[k].fav) DB.favs[k] = 1; });
+    });
     // migrate the v1 shape (sources) once
     if (!DB.playlists.length) {
       try {
@@ -788,8 +807,9 @@ window.BORJ_PLAYER = (function () {
       var k = hash(c.url);
       if (s.removed[k]) return;
       var e = s.edits[k] || {};
-      out.push({ k: k, name: e.name || c.name, logo: c.logo, group: e.group || c.group || '', lang: c.lang,
-                 url: c.url, kind: c.kind || kindOf(c.url, c.group), hidden: !!e.hidden, fav: !!e.fav, order: e.order });
+      out.push({ k: k, p: id, name: e.name || c.name, logo: c.logo, group: e.group || c.group || '', lang: c.lang,
+                 src: c.src || '', srcName: c.srcName || '',
+                 url: c.url, kind: c.kind || kindOf(c.url, c.group), hidden: !!e.hidden, fav: !!DB.favs[k], order: e.order });
     });
     return out;
   }
@@ -800,8 +820,21 @@ window.BORJ_PLAYER = (function () {
   }
 
   /* ---------- render ---------- */
+  function monoOf(name) {
+    var s = (name || '').replace(/[^\p{L}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim();
+    if (!s) return '?';
+    var arabic = /[\u0600-\u06FF]/.test(s);
+    var words = s.split(' ').filter(function (w) { return w.length > 2; });
+    if (!words.length) words = s.split(' ');
+    if (arabic) {
+      var w = (words[0] || s).replace(/^\u0627\u0644/, '');
+      return (w || words[0] || s).slice(0, 2);
+    }
+    if (words.length > 1) return (words[0].charAt(0) + words[1].charAt(0)).toUpperCase();
+    return (words[0] || s).slice(0, 2).toUpperCase();
+  }
   function logoBox(c) {
-    var mono = (c.name || '?').replace(/[^\p{L}\p{N}]/gu, '').slice(0, 3).toUpperCase() || '?';
+    var mono = monoOf(c.name);
     var img = c.logo ? '<img src="' + UI.esc(c.logo) + '" alt="" loading="lazy" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'grid\'">' : '';
     return '<span class="pl-logo">' + img + '<i style="display:' + (c.logo ? 'none' : 'grid') + '">' + UI.esc(mono) + '</i></span>';
   }
@@ -809,6 +842,8 @@ window.BORJ_PLAYER = (function () {
   function render(v, route, helpers) {
     UI = helpers; load();
     view.id = route.sub || null;
+    if (view.id === 'favs') { view.id = null; view.favs = true; renderFavs(v); return; }
+    view.favs = false;
     if (view.id && !pl(view.id)) view.id = null;
     if (view.id) renderPlaylist(v); else renderIndex(v);
   }
@@ -823,15 +858,23 @@ window.BORJ_PLAYER = (function () {
       '<div class="file-drop"><span>' + UI.esc(t('orFile')) + '</span>' +
         '<label class="btn" style="padding:8px 14px">' + UI.ICON.plus + '<input type="file" id="src-file" accept=".m3u,.m3u8,audio/x-mpegurl,text/plain" class="sr-only"></label></div>' +
       '<div class="pl-tools"><button class="btn" data-pl-newpl="1" style="padding:8px 14px">' + UI.esc(t('newPlaylist')) + '</button>' +
+        '<a class="btn" href="#/player/favs" style="padding:8px 14px">★ ' + UI.esc(t('favourites')) + (favCount() ? ' ' + favCount() : '') + '</a>' +
         '<span class="pl-sub">' + DB.playlists.length + ' ' + UI.esc(t('playlistsCount')) + '</span></div>' +
       (DB.playlists.length ? '<div class="pl-grid">' + DB.playlists.map(function (p) {
         var c = counts(p.id);
         return '<a class="pl-card" href="#/player/' + p.id + '">' +
+          (p.kind === 'custom' ? '<span class="pl-badge">' + UI.esc(t('myListBadge')) + '</span>' : '') +
           '<div class="pl-card-name">' + UI.esc(p.name) + '</div>' +
           '<div class="pl-card-meta">' + (c.tv || 0) + ' ' + UI.esc(t('tvShort')) + ' · ' + (c.radio || 0) + ' ' + UI.esc(t('radioShort')) + ' · ' + (c.vod || 0) + ' ' + UI.esc(t('vodShort')) + '</div>' +
-          '<div class="pl-card-bar"><i style="width:' + Math.min(100, Math.round(((c.fav || 0) / Math.max(1, c.tv + c.radio + c.vod)) * 100)) + '%"></i></div>' +
+          (c.fav ? '<div class="pl-card-bar"><i style="width:' + Math.min(100, Math.round((c.fav / Math.max(1, c.tv + c.radio + c.vod)) * 100)) + '%"></i></div>' : '') +
           '</a>';
       }).join('') + '</div>' : '<p class="lede" style="padding:18px var(--pad)">' + UI.esc(t('noSources')) + '</p>');
+  }
+
+  function favCount() {
+    var n = 0;
+    DB.playlists.forEach(function (p) { n += counts(p.id).fav; });
+    return n;
   }
 
   function renderPlaylist(v) {
@@ -855,6 +898,7 @@ window.BORJ_PLAYER = (function () {
           return a.name.localeCompare(b.name, 'ar');
         });
     var groups = {}; rows.forEach(function (x) { (groups[x.group || t('ungrouped')] = groups[x.group || t('ungrouped')] || []).push(x); });
+    view.queue = rows.map(function (x) { return { p: x.p, k: x.k }; });
 
     var body = view.sort === 'name'
       ? '<div class="list-card" style="margin:12px 0 0">' + rows.slice(0, 500).map(rowHtml).join('') + '</div>'
@@ -870,7 +914,7 @@ window.BORJ_PLAYER = (function () {
         '<div class="pl-sub">' + all.length + ' ' + UI.esc(t('items')) + ' · ' + c.fav + ' ' + UI.esc(t('favourites')) + (c.hidden ? ' · ' + c.hidden + ' ' + UI.esc(t('hiddenCount')) : '') + '</div></div>' +
         '<div class="pl-head-actions">' + (p.url ? '<button class="btn" data-pl-refresh="' + p.id + '" style="padding:7px 12px">' + UI.esc(t('refresh')) + '</button>' : '') +
         '<button class="del" data-pl-del="' + p.id + '">' + UI.ICON.trash + '</button></div></div>' +
-      '<div class="chips" style="margin-top:12px">' +
+      '<div class="chips pl-chips" style="margin-top:12px">' +
         chip(t('all'), view.tab === 'all', 'data-pl-tab="all"') +
         chip(t('tvShort') + ' ' + c.tv, view.tab === 'tv', 'data-pl-tab="tv"') +
         chip(t('radioShort') + ' ' + c.radio, view.tab === 'radio', 'data-pl-tab="radio"') +
@@ -886,44 +930,98 @@ window.BORJ_PLAYER = (function () {
       (rows.length > 500 ? '<p class="footnote">' + UI.esc(t('showingFirst')) + '</p>' : '');
   }
 
+  function renderFavs(v) {
+    var t = UI.t, items = [];
+    var seen = {};
+    var order = DB.playlists.slice().sort(function (a, b) { return (a.kind === 'custom' ? 1 : 0) - (b.kind === 'custom' ? 1 : 0); });
+    order.forEach(function (p) {
+      rowsOf(p.id).forEach(function (x) {
+        if (!x.fav || seen[x.k]) return;
+        seen[x.k] = 1; x.srcName = x.srcName || p.name; items.push(x);
+      });
+    });
+    view.queue = items.map(function (x) { return { p: x.p, k: x.k }; });
+    v.innerHTML =
+      '<div class="pl-head"><a class="pl-back" href="#/player" aria-label="' + UI.esc(t('playlists')) + '">‹</a>' +
+        '<div class="pl-headmain"><div class="pl-title">★ ' + UI.esc(t('favourites')) + '</div>' +
+        '<div class="pl-sub">' + items.length + ' ' + UI.esc(t('items')) + ' · ' + UI.esc(t('favsSub')) + '</div></div></div>' +
+      '<div class="section" style="padding:0 var(--pad)">' +
+        (items.length ? '<div class="list-card" style="margin:12px 0 0">' + items.map(function (x) { return rowHtml(x, 'favs'); }).join('') + '</div>'
+                      : '<p class="lede" style="margin-top:18px">' + UI.esc(t('emptyFavs')) + '</p>') +
+      '</div><div id="pl-player"></div>';
+  }
+
   function chip(label, on, attr) { return '<button class="chip" ' + attr + ' aria-selected="' + (on ? 'true' : 'false') + '">' + UI.esc(label) + '</button>'; }
-  function rowHtml(c) {
+  function rowHtml(c, mode) {
+    var key = c.p + ':' + c.k;
+    var kindWord = c.kind === 'radio' ? UI.t('radioShort') : c.kind === 'vod' ? UI.t('vodShort') : UI.t('tvShort');
+    var bits = [];
+    if (mode === 'favs') { if (c.group) bits.push(c.group); bits.push(kindWord); }
+    else {
+      if (view.sort === 'name' && c.group) bits.push(c.group);
+      if (view.tab === 'all') bits.push(kindWord);
+      if (c.lang) bits.push(c.lang);
+    }
+    var sub = (c.srcName ? '<i class="pl-src">' + UI.esc(c.srcName) + '</i>' : '') + UI.esc(bits.join(' · '));
     return '<div class="pl-row' + (c.hidden ? ' is-hidden' : '') + '">' +
-      '<button class="pl-play" data-pl-play="' + c.k + '">' + logoBox(c) + '</button>' +
-      '<button class="pl-meta" data-pl-play="' + c.k + '"><span class="pl-name">' + UI.esc(c.name) + '</span>' +
-        '<span class="pl-group">' + UI.esc(c.group || '') + (c.lang ? ' · ' + UI.esc(c.lang) : '') + (c.kind === 'radio' ? ' · ' + UI.esc(UI.t('radioShort')) : c.kind === 'vod' ? ' · ' + UI.esc(UI.t('vodShort')) : '') + '</span></button>' +
-      '<button class="pl-act' + (c.fav ? ' on' : '') + '" data-pl-star="' + c.k + '" aria-label="' + UI.esc(UI.t('favourite')) + '">★</button>' +
-      '<button class="pl-act" data-pl-up="' + c.k + '">↑</button>' +
-      '<button class="pl-act" data-pl-down="' + c.k + '">↓</button>' +
-      '<button class="pl-act" data-pl-edit="' + c.k + '">✎</button>' +
-      '<button class="pl-act" data-pl-remove="' + c.k + '">' + UI.ICON.trash + '</button></div>';
+      '<button class="pl-play" data-pl-play="' + key + '">' + logoBox(c) + '</button>' +
+      '<button class="pl-meta" data-pl-play="' + key + '"><span class="pl-name">' + UI.esc(c.name) + '</span>' +
+        '<span class="pl-group">' + sub + '</span></button>' +
+      '<button class="pl-act' + (c.fav ? ' on' : '') + '" data-pl-star="' + key + '" aria-label="' + UI.esc(UI.t('favourite')) + '">★</button>' +
+      (mode === 'favs' ? '' :
+        '<button class="pl-act" data-pl-up="' + key + '" aria-label="' + UI.esc(UI.t('moveUp')) + '">↑</button>' +
+        '<button class="pl-act" data-pl-down="' + key + '" aria-label="' + UI.esc(UI.t('moveDown')) + '">↓</button>' +
+        '<button class="pl-act" data-pl-edit="' + key + '" aria-label="' + UI.esc(UI.t('editChannel')) + '">✎</button>' +
+        '<button class="pl-act" data-pl-remove="' + key + '" aria-label="' + UI.esc(UI.t('deleteChannel')) + '">' + UI.ICON.trash + '</button>') +
+      '</div>';
   }
 
   /* ---------- playback ---------- */
-  function play(key) {
-    var c = rowsOf(view.id).filter(function (x) { return x.k === key; })[0];
+  function findRow(pid, key) { return rowsOf(pid).filter(function (x) { return x.k === key; })[0] || null; }
+
+  function nextItem(dir) {
+    var q = view.cur || [], pos = view.qpos;
+    if (pos == null || pos < 0) return;
+    var n = pos + (dir || 1);
+    if (n < 0 || n >= q.length) return;
+    play(q[n].p, q[n].k);
+  }
+
+  function play(pid, key) {
+    var c = findRow(pid, key);
     var host = document.getElementById('pl-player'); if (!c || !host) return;
+    var q = view.queue || [], pos = -1, i;
+    for (i = 0; i < q.length; i++) { if (q[i].p === pid && q[i].k === key) { pos = i; break; } }
+    if (pos < 0) { q = rowsOf(pid).map(function (x) { return { p: x.p, k: x.k }; }); pos = 0; }
+    view.cur = q; view.qpos = pos;
+    var srcName = pl(pid) ? pl(pid).name : '';
     host.innerHTML = '<div class="player-frame" style="border-radius:14px;overflow:hidden;margin:14px var(--pad) 0">' +
       (c.kind === 'radio' ? '<div class="pl-radio-stage">' + logoBox(c) + '<strong>' + UI.esc(c.name) + '</strong></div><audio id="pl-aud" controls autoplay></audio>'
                           : '<video id="pl-vid" playsinline controls autoplay preload="metadata"></video>') + '</div>' +
+      '<div class="pl-stagebar">' +
+        '<button class="pl-nav" data-pl-prev="1"' + (pos <= 0 ? ' disabled' : '') + ' aria-label="' + UI.esc(UI.t('prevItem')) + '">‹</button>' +
+        '<span class="pl-stageinfo"><b>' + UI.esc(c.name) + '</b>' + (srcName ? ' · ' + UI.esc(srcName) : '') + ' · ' + (pos + 1) + '/' + q.length + '</span>' +
+        '<button class="pl-nav" data-pl-next="1"' + (pos >= q.length - 1 ? ' disabled' : '') + ' aria-label="' + UI.esc(UI.t('nextItem')) + '">›</button>' +
+      '</div>' +
       '<div class="pl-status" id="pl-status">' + UI.esc(UI.t('loading')) + '</div>';
     var status = document.getElementById('pl-status');
+    function fail(reason) {
+      status.className = 'pl-status bad';
+      status.innerHTML = UI.esc(UI.t('playFail')) + (reason ? ' · ' + UI.esc(reason) : '') +
+        ' <button class="btn" data-pl-retry="' + pid + ':' + key + '" style="padding:4px 10px">' + UI.esc(UI.t('retry')) + '</button>' +
+        (pos < q.length - 1 ? ' <button class="btn" data-pl-next="1" style="padding:4px 10px">' + UI.esc(UI.t('nextItem')) + '</button>' : '');
+    }
     if (c.kind === 'radio') {
       var a = document.getElementById('pl-aud');
       a.src = c.url;
       a.addEventListener('playing', function () { status.textContent = c.name; status.className = 'pl-status ok'; });
-      a.addEventListener('error', function () {
-        status.className = 'pl-status bad';
-        status.innerHTML = UI.esc(UI.t('playFail')) + ' <button class="btn" data-pl-retry="' + c.k + '" style="padding:4px 10px">' + UI.esc(UI.t('retry')) + '</button>';
-      });
+      a.addEventListener('error', function () { fail(''); });
+      a.addEventListener('ended', function () { nextItem(1); });
     } else {
       var vid = document.getElementById('pl-vid');
       vid.addEventListener('playing', function () { status.textContent = c.name; status.className = 'pl-status ok'; });
-      UI.mountStream(vid, c.url, host, function (reason) {
-        status.className = 'pl-status bad';
-        status.innerHTML = UI.esc(UI.t('playFail')) + ' · ' + UI.esc(reason || '') +
-          ' <button class="btn" data-pl-retry="' + c.k + '" style="padding:4px 10px">' + UI.esc(UI.t('retry')) + '</button>';
-      });
+      vid.addEventListener('ended', function () { nextItem(1); });
+      UI.mountStream(vid, c.url, host, function (reason) { fail(reason || ''); });
     }
     host.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
@@ -935,10 +1033,10 @@ window.BORJ_PLAYER = (function () {
   }
   function closeSheet() { var w = document.querySelector('.sheet-wrap'); if (w) w.remove(); }
 
-  function editSheet(key) {
-    var c = rowsOf(view.id).filter(function (x) { return x.k === key; })[0]; if (!c) return;
-    var groups = Array.from(new Set(rowsOf(view.id).map(function (x) { return x.group; }).filter(Boolean)));
-    var targets = DB.playlists.filter(function (p) { return p.id !== view.id; });
+  function editSheet(pid, key) {
+    var c = findRow(pid, key); if (!c) return;
+    var groups = Array.from(new Set(rowsOf(pid).map(function (x) { return x.group; }).filter(Boolean)));
+    var targets = DB.playlists.filter(function (p) { return p.id !== pid; });
     sheet('<div class="sheet-back" data-pl-close="1"></div><div class="sheet">' +
       '<h3>' + UI.esc(UI.t('editChannel')) + '</h3>' +
       '<label class="sheet-label">' + UI.esc(UI.t('nameLabel')) + '</label>' +
@@ -950,7 +1048,7 @@ window.BORJ_PLAYER = (function () {
         '<select id="ed-target" class="sheet-input"><option value="">—</option>' +
         targets.map(function (p) { return '<option value="' + p.id + '">' + UI.esc(p.name) + '</option>'; }).join('') + '</select>' : '') +
       '<div class="sheet-actions"><button class="btn" data-pl-close="1">' + UI.esc(UI.t('cancel')) + '</button>' +
-      '<button class="btn btn-primary" data-pl-save="' + key + '">' + UI.esc(UI.t('save')) + '</button></div></div>');
+      '<button class="btn btn-primary" data-pl-save="' + pid + ':' + key + '">' + UI.esc(UI.t('save')) + '</button></div></div>');
   }
 
   function renameSheet(id) {
@@ -971,24 +1069,28 @@ window.BORJ_PLAYER = (function () {
   }
 
   /* ---------- actions ---------- */
+  function splitKey(v) { var s = String(v || ''), i = s.indexOf(':'); return i < 0 ? { p: view.id, k: s } : { p: s.slice(0, i), k: s.slice(i + 1) }; }
+
   function act(e) {
-    var el, key;
-    if ((el = e.target.closest('[data-pl-play]'))) { play(el.getAttribute('data-pl-play')); return true; }
-    if ((el = e.target.closest('[data-pl-retry]'))) { play(el.getAttribute('data-pl-retry')); return true; }
-    if ((el = e.target.closest('[data-pl-star]'))) { toggle('fav', el.getAttribute('data-pl-star')); return true; }
+    var el, key, sp;
+    if ((el = e.target.closest('[data-pl-next]'))) { nextItem(1); return true; }
+    if ((el = e.target.closest('[data-pl-prev]'))) { nextItem(-1); return true; }
+    if ((el = e.target.closest('[data-pl-play]'))) { sp = splitKey(el.getAttribute('data-pl-play')); play(sp.p, sp.k); return true; }
+    if ((el = e.target.closest('[data-pl-retry]'))) { sp = splitKey(el.getAttribute('data-pl-retry')); play(sp.p, sp.k); return true; }
+    if ((el = e.target.closest('[data-pl-star]'))) { sp = splitKey(el.getAttribute('data-pl-star')); toggle('fav', sp.p, sp.k); return true; }
     if ((el = e.target.closest('[data-pl-remove]'))) {
-      key = el.getAttribute('data-pl-remove'); st(view.id).removed[key] = 1; save(); UI.route(); return true;
+      sp = splitKey(el.getAttribute('data-pl-remove')); st(sp.p).removed[sp.k] = 1; save(); UI.route(); return true;
     }
-    if ((el = e.target.closest('[data-pl-up]'))) { move(el.getAttribute('data-pl-up'), -1); return true; }
-    if ((el = e.target.closest('[data-pl-down]'))) { move(el.getAttribute('data-pl-down'), 1); return true; }
-    if ((el = e.target.closest('[data-pl-edit]'))) { editSheet(el.getAttribute('data-pl-edit')); return true; }
+    if ((el = e.target.closest('[data-pl-up]'))) { sp = splitKey(el.getAttribute('data-pl-up')); move(sp.p, sp.k, -1); return true; }
+    if ((el = e.target.closest('[data-pl-down]'))) { sp = splitKey(el.getAttribute('data-pl-down')); move(sp.p, sp.k, 1); return true; }
+    if ((el = e.target.closest('[data-pl-edit]'))) { sp = splitKey(el.getAttribute('data-pl-edit')); editSheet(sp.p, sp.k); return true; }
     if ((el = e.target.closest('[data-pl-save]'))) {
-      key = el.getAttribute('data-pl-save');
-      var s = st(view.id), ed = s.edits[key] || (s.edits[key] = {});
+      sp = splitKey(el.getAttribute('data-pl-save')); key = sp.k;
+      var s = st(sp.p), ed = s.edits[key] || (s.edits[key] = {});
       var nm = document.getElementById('ed-name').value.trim(), gr = document.getElementById('ed-group').value.trim();
       var tgt = document.getElementById('ed-target');
       if (nm) ed.name = nm; ed.group = gr;
-      if (tgt && tgt.value) addToPlaylist(tgt.value, key);
+      if (tgt && tgt.value) addToPlaylist(tgt.value, sp.p, key);
       save(); closeSheet(); UI.route(); return true;
     }
     if ((el = e.target.closest('[data-pl-close]'))) { closeSheet(); return true; }
@@ -1016,25 +1118,27 @@ window.BORJ_PLAYER = (function () {
     return false;
   }
 
-  function toggle(field, key) {
-    var s = st(view.id), ed = s.edits[key] || (s.edits[key] = {});
+  function toggle(field, pid, key) {
+    if (field === 'fav') { if (DB.favs[key]) delete DB.favs[key]; else DB.favs[key] = 1; save(); UI.route(); return; }
+    var s = st(pid), ed = s.edits[key] || (s.edits[key] = {});
     ed[field] = !ed[field]; save(); UI.route();
   }
-  function move(key, dir) {
-    var list = rowsOf(view.id).filter(function (x) { return x.kind === view.tab || view.tab === 'all'; });
+  function move(pid, key, dir) {
+    var list = rowsOf(pid).filter(function (x) { return x.kind === view.tab || view.tab === 'all'; });
     var idx = list.map(function (x) { return x.k; }).indexOf(key); if (idx < 0) return;
-    var s = st(view.id);
+    var s = st(pid);
     list.forEach(function (x, i) { var e = s.edits[x.k] || (s.edits[x.k] = {}); if (e.order == null) e.order = i; });
     var a = list[idx], b = list[idx + dir]; if (!b) return;
     var ea = s.edits[a.k], eb = s.edits[b.k];
     var tmp = ea.order; ea.order = eb.order; eb.order = tmp;
     save(); UI.route();
   }
-  function addToPlaylist(targetId, key) {
-    var c = rowsOf(view.id).filter(function (x) { return x.k === key; })[0];
-    var tgt = pl(targetId); if (!c || !tgt) return;
+  function addToPlaylist(targetId, pid, key) {
+    var c = findRow(pid, key);
+    var tgt = pl(targetId), from = pl(pid); if (!c || !tgt) return;
     if (tgt.channels.some(function (x) { return x.url === c.url; })) return;
-    tgt.channels.push({ name: c.name, logo: c.logo, group: c.group, lang: c.lang, url: c.url, kind: c.kind });
+    tgt.channels.push({ name: c.name, logo: c.logo, group: c.group, lang: c.lang, url: c.url, kind: c.kind,
+                        src: pid, srcName: from ? from.name : '' });
     UI.toast(UI.t('added'));
   }
 
@@ -1127,6 +1231,7 @@ var T = {
     sourceNote: 'بعض المزوّدين يمنعون القراءة من المتصفح. إن لم يعمل، حمّل الملف وارفعه هنا.', linkLabel: 'رابط',
     storageFull: 'ذاكرة الجهاز ممتلئة', playlists: 'قوائمي', playlistsCount: 'قائمة', newPlaylist: 'قائمة جديدة', playlistName: 'اسم القائمة', create: 'إنشاء', renamePlaylist: 'تغيير اسم القائمة', items: 'عنصر', tvShort: 'قنوات', radioShort: 'إذاعات', vodShort: 'برامج', noChannels: 'ما كاين حتى عنصر فهاد القائمة.', myLists: 'قوائمي', newList: 'قائمة جديدة', listName: 'اسم القائمة',
     noLists: 'لا توجد قوائم بعد.', hiddenCount: 'مخفية', refresh: 'تحديث', refreshed: 'تم التحديث',
+    myListBadge: 'قائمتي', favsSub: 'من جميع القوائم', emptyFavs: 'ما زال ما زدتي حتى قناة للمفضلة.', nextItem: 'التالي', prevItem: 'السابق', moveUp: 'فوق', moveDown: 'تحت', deleteChannel: 'حذف القناة',
     retry: 'إعادة المحاولة', playFail: 'لم يعمل هذا البث', editChannel: 'تعديل القناة',
     nameLabel: 'الاسم', groupLabel: 'المجموعة', addToList: 'أضف إلى قائمة', cancel: 'إلغاء', save: 'حفظ',
     favourite: 'مفضلة', edit: 'تعديل', ungrouped: 'بدون مجموعة', showingFirst: 'نعرض أول 400 قناة. استعمل البحث للتضييق.',
@@ -1157,6 +1262,7 @@ var T = {
     loading: 'Chargement…', fileNote: 'Les fichiers locaux ne durent que cette session.',
     sourceNote: 'Certains fournisseurs bloquent la lecture depuis un navigateur. Si ça ne passe pas, chargez le fichier.', linkLabel: 'lien',
     storageFull: 'Mémoire de l’appareil pleine', playlists: 'Mes listes', playlistsCount: 'listes', newPlaylist: 'Nouvelle liste', playlistName: 'Nom de la liste', create: 'Créer', renamePlaylist: 'Renommer la liste', items: 'éléments', tvShort: 'chaînes', radioShort: 'radios', vodShort: 'programmes', noChannels: 'Aucun élément dans cette liste.', myLists: 'Mes listes', newList: 'Nouvelle liste', listName: 'Nom de la liste',
+    myListBadge: 'Ma liste', favsSub: 'de toutes les listes', emptyFavs: 'Aucun favori pour le moment.', nextItem: 'Suivant', prevItem: 'Précédent', moveUp: 'Monter', moveDown: 'Descendre', deleteChannel: 'Supprimer la chaîne',
     noLists: 'Aucune liste pour le moment.', hiddenCount: 'masquées', refresh: 'Actualiser', refreshed: 'Actualisé',
     retry: 'Réessayer', playFail: 'Ce flux ne démarre pas', editChannel: 'Modifier la chaîne',
     nameLabel: 'Nom', groupLabel: 'Groupe', addToList: 'Ajouter à une liste', cancel: 'Annuler', save: 'Enregistrer',
@@ -1187,6 +1293,7 @@ var T = {
     added: 'Added', deleted: 'Removed', badLink: 'Invalid link', parseFail: 'No channels found in this file',
     loading: 'Loading…', fileNote: 'Local files last for this session only.',
     sourceNote: 'Some providers block browser playback. If it does not play, download the file and load it here.', linkLabel: 'link',
+    myListBadge: 'My list', favsSub: 'from every list', emptyFavs: 'No favourites yet.', nextItem: 'Next', prevItem: 'Previous', moveUp: 'Move up', moveDown: 'Move down', deleteChannel: 'Delete channel',
     storageFull: 'Device storage is full', playlists: 'My playlists', playlistsCount: 'playlists', newPlaylist: 'New playlist', playlistName: 'Playlist name', create: 'Create', renamePlaylist: 'Rename playlist', items: 'items', tvShort: 'channels', radioShort: 'radios', vodShort: 'programmes', noChannels: 'Nothing in this playlist yet.', myLists: 'My lists', newList: 'New list', listName: 'List name',
     noLists: 'No lists yet.', hiddenCount: 'hidden', refresh: 'Refresh', refreshed: 'Refreshed',
     retry: 'Retry', playFail: 'This stream does not start', editChannel: 'Edit channel',
