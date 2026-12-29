@@ -525,6 +525,8 @@ body.tv .search-panel{grid-area:top}
 .pl-nav:disabled{opacity:.35}
 .pl-chips{flex-wrap:wrap;overflow:visible;row-gap:8px}
 .pl-src{display:inline-block;font-style:normal;font-size:calc(10px * var(--scale));color:var(--mut);background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:5px;padding:0 5px;margin-inline-end:6px;vertical-align:1px}
+.pl-act{width:28px;height:28px}
+.pl-row{gap:8px}
 
 </style>
 </head>
@@ -956,10 +958,13 @@ window.BORJ_PLAYER = (function () {
     var key = c.p + ':' + c.k;
     var kindWord = c.kind === 'radio' ? UI.t('radioShort') : c.kind === 'vod' ? UI.t('vodShort') : UI.t('tvShort');
     var bits = [];
-    if (mode === 'favs') { if (c.group) bits.push(c.group); bits.push(kindWord); }
-    else {
+    if (c.srcName) {
+      if (mode === 'favs' && c.group) bits.push(c.group);
+    } else if (mode === 'favs') {
+      if (c.group) bits.push(c.group); bits.push(kindWord);
+    } else {
       if (view.sort === 'name' && c.group) bits.push(c.group);
-      if (view.tab === 'all') bits.push(kindWord);
+      else if (view.tab === 'all') bits.push(kindWord);
       if (c.lang) bits.push(c.lang);
     }
     var sub = (c.srcName ? '<i class="pl-src">' + UI.esc(c.srcName) + '</i>' : '') + UI.esc(bits.join(' · '));
